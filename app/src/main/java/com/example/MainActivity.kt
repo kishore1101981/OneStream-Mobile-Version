@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,14 +82,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -158,6 +165,8 @@ fun OneStreamApp() {
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
   var isDownloadingUpdate by remember { mutableStateOf(false) }
+  var downloadedBytes by remember { mutableLongStateOf(0L) }
+  var totalUpdateBytes by remember { mutableLongStateOf(-1L) }
   var updateDownloadError by remember { mutableStateOf<String?>(null) }
 
   fun checkUpdates(manualTrigger: Boolean) {
@@ -354,6 +363,12 @@ fun OneStreamApp() {
   }
 
   availableUpdate?.let { update ->
+    val hostView = LocalView.current
+    DisposableEffect(isDownloadingUpdate) {
+      hostView.keepScreenOn = isDownloadingUpdate
+      onDispose { hostView.keepScreenOn = false }
+    }
+
     AlertDialog(
       onDismissRequest = {
         if (!isDownloadingUpdate) availableUpdate = null
@@ -363,11 +378,25 @@ fun OneStreamApp() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Text(stringResource(R.string.update_dialog_message))
           if (isDownloadingUpdate) {
-            Text(
-              text = stringResource(R.string.update_dialog_downloading),
-              style = MaterialTheme.typography.bodySmall,
-            )
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (totalUpdateBytes > 0L) {
+              val pct = ((downloadedBytes * 100L) / totalUpdateBytes).toInt().coerceIn(0, 100)
+              val dlMb = downloadedBytes / (1024f * 1024f)
+              val totalMb = totalUpdateBytes / (1024f * 1024f)
+              Text(
+                text = stringResource(R.string.update_dialog_progress, pct, dlMb, totalMb),
+                style = MaterialTheme.typography.bodySmall,
+              )
+              LinearProgressIndicator(
+                progress = { (downloadedBytes.toFloat() / totalUpdateBytes.toFloat()).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+              )
+            } else {
+              Text(
+                text = stringResource(R.string.update_dialog_downloading),
+                style = MaterialTheme.typography.bodySmall,
+              )
+              LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
           }
           updateDownloadError?.let { errorMsg ->
             Text(
@@ -383,9 +412,15 @@ fun OneStreamApp() {
           enabled = !isDownloadingUpdate,
           onClick = {
             isDownloadingUpdate = true
+            downloadedBytes = 0L
+            totalUpdateBytes = update.apkSizeBytes
             updateDownloadError = null
             scope.launch {
-              val downloadResult = GitHubUpdater.downloadApkToCache(context, update)
+              val downloadResult =
+                GitHubUpdater.downloadApkToCache(context, update) { dl, total ->
+                  downloadedBytes = dl
+                  if (total > 0L) totalUpdateBytes = total
+                }
               isDownloadingUpdate = false
               downloadResult
                 .onSuccess { apkFile ->
@@ -403,14 +438,58 @@ fun OneStreamApp() {
         }
       },
       dismissButton = {
-        TextButton(
-          enabled = !isDownloadingUpdate,
-          onClick = { availableUpdate = null },
-        ) {
-          Text(stringResource(R.string.update_dialog_later_btn))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          TextButton(
+            enabled = !isDownloadingUpdate,
+            onClick = {
+              availableUpdate = null
+              GitHubUpdater.openDownloadInBrowser(context, update.apkDownloadUrl)
+            },
+            modifier = Modifier.testTag("update_browser_button"),
+          ) {
+            Text(stringResource(R.string.update_dialog_browser_btn))
+          }
+          TextButton(
+            enabled = !isDownloadingUpdate,
+            onClick = { availableUpdate = null },
+          ) {
+            Text(stringResource(R.string.update_dialog_later_btn))
+          }
         }
       },
     )
+  }
+}
+
+@Composable
+private fun OneStreamGlassLogo(
+  size: Dp,
+  cornerRadius: Dp,
+  modifier: Modifier = Modifier,
+) {
+  val context = LocalContext.current
+  val launcherBitmap = remember(context) {
+    runCatching {
+      ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(192, 192)?.asImageBitmap()
+    }.getOrNull()
+  }
+  val shape = RoundedCornerShape(cornerRadius)
+  if (launcherBitmap != null) {
+    Box(
+      modifier =
+        modifier
+          .size(size)
+          .clip(shape)
+          .border(0.75.dp, Color.White.copy(alpha = 0.28f), shape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Image(
+        bitmap = launcherBitmap,
+        contentDescription = stringResource(R.string.app_icon_desc),
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().scale(1.62f),
+      )
+    }
   }
 }
 
@@ -421,13 +500,6 @@ private fun OneStreamTopBar(
   onVersionClick: () -> Unit,
   extraActions: @Composable () -> Unit = {},
 ) {
-  val context = LocalContext.current
-  val launcherBitmap = remember(context) {
-    runCatching {
-      ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(96, 96)?.asImageBitmap()
-    }.getOrNull()
-  }
-
   TopAppBar(
     colors =
       TopAppBarDefaults.topAppBarColors(
@@ -440,13 +512,7 @@ private fun OneStreamTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        if (launcherBitmap != null) {
-          Image(
-            bitmap = launcherBitmap,
-            contentDescription = stringResource(R.string.app_icon_desc),
-            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)),
-          )
-        }
+        OneStreamGlassLogo(size = 30.dp, cornerRadius = 8.dp)
         Text(
           text = stringResource(R.string.app_bar_title),
           fontWeight = FontWeight.SemiBold,
@@ -502,16 +568,9 @@ private fun LogonScreen(
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
 ) {
-  val context = LocalContext.current
   var showSavedServersMenu by remember { mutableStateOf(false) }
   val isDark = isSystemInDarkTheme()
   val buttonShape = RoundedCornerShape(10.dp)
-
-  val launcherBitmap = remember(context) {
-    runCatching {
-      ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(128, 128)?.asImageBitmap()
-    }.getOrNull()
-  }
 
   Scaffold(
     contentWindowInsets = WindowInsets.safeDrawing,
@@ -544,13 +603,7 @@ private fun LogonScreen(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-          if (launcherBitmap != null) {
-            Image(
-              bitmap = launcherBitmap,
-              contentDescription = stringResource(R.string.app_icon_desc),
-              modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
-            )
-          }
+          OneStreamGlassLogo(size = 54.dp, cornerRadius = 14.dp)
           Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
               text = stringResource(R.string.app_name),

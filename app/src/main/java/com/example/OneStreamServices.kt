@@ -202,6 +202,7 @@ data class ReleaseUpdateInfo(
   val tagName: String,
   val apkDownloadUrl: String,
   val apkFileName: String,
+  val apkSizeBytes: Long = -1L,
 )
 
 sealed class UpdateCheckOutcome {
@@ -227,8 +228,8 @@ object GitHubUpdater {
         connection =
           (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 10_000
+            connectTimeout = 15_000
+            readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "OneStreamMobile-Android")
           }
@@ -256,12 +257,14 @@ object GitHubUpdater {
             val asset = assets.getJSONObject(i)
             val name = asset.optString("name", "")
             val downloadUrl = asset.optString("browser_download_url", "")
+            val sizeBytes = asset.optLong("size", -1L)
             if (name.endsWith(".apk", ignoreCase = true) && downloadUrl.isNotBlank()) {
               return@withContext UpdateCheckOutcome.UpdateAvailable(
                 ReleaseUpdateInfo(
                   tagName = tagName,
                   apkDownloadUrl = downloadUrl,
                   apkFileName = name,
+                  apkSizeBytes = sizeBytes,
                 )
               )
             }
@@ -275,38 +278,132 @@ object GitHubUpdater {
       }
     }
 
-  suspend fun downloadApkToCache(context: Context, update: ReleaseUpdateInfo): Result<File> =
-    withContext(Dispatchers.IO) {
-      var connection: HttpURLConnection? = null
-      try {
-        val url = URL(update.apkDownloadUrl)
-        connection =
-          (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "OneStreamMobile-Android")
-          }
-        val code = connection.responseCode
-        if (code !in 200..299) {
-          return@withContext Result.failure(IllegalStateException("HTTP $code"))
-        }
-
-        val safeName = update.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val outFile = File(context.cacheDir, safeName)
-        connection.inputStream.use { input ->
-          FileOutputStream(outFile).use { output ->
-            input.copyTo(output)
+  private fun openFollowingRedirects(
+    startUrl: String,
+    rangeStart: Long,
+  ): HttpURLConnection {
+    var currentUrl = startUrl
+    repeat(6) {
+      val conn =
+        (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+          requestMethod = "GET"
+          connectTimeout = 20_000
+          readTimeout = 45_000
+          instanceFollowRedirects = false
+          setRequestProperty("User-Agent", "OneStreamMobile-Android")
+          setRequestProperty("Accept", "application/octet-stream, */*")
+          setRequestProperty("Accept-Encoding", "identity")
+          if (rangeStart > 0L) {
+            setRequestProperty("Range", "bytes=$rangeStart-")
           }
         }
-        Result.success(outFile)
-      } catch (e: Exception) {
-        Result.failure(e)
-      } finally {
-        connection?.disconnect()
+      val code = conn.responseCode
+      if (code in listOf(301, 302, 303, 307, 308)) {
+        val location = conn.getHeaderField("Location")
+        conn.disconnect()
+        if (location.isNullOrBlank()) {
+          throw IllegalStateException("Redirect without Location header (HTTP $code)")
+        }
+        currentUrl = URL(URL(currentUrl), location).toString()
+      } else {
+        return conn
       }
     }
+    throw IllegalStateException("Too many redirects while downloading update")
+  }
+
+  suspend fun downloadApkToCache(
+    context: Context,
+    update: ReleaseUpdateInfo,
+    onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+  ): Result<File> =
+    withContext(Dispatchers.IO) {
+      val safeName = update.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+      val outFile = File(context.cacheDir, safeName)
+      val partFile = File(context.cacheDir, "$safeName.part")
+      if (partFile.exists() && update.apkSizeBytes > 0L && partFile.length() > update.apkSizeBytes) {
+        partFile.delete()
+      }
+
+      var lastError: Exception? = null
+      val maxAttempts = 5
+      for (attempt in 1..maxAttempts) {
+        var connection: HttpURLConnection? = null
+        try {
+          val existingBytes = if (partFile.exists()) partFile.length() else 0L
+          connection = openFollowingRedirects(update.apkDownloadUrl, existingBytes)
+          val code = connection.responseCode
+
+          val appendMode = code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
+          if (code != HttpURLConnection.HTTP_OK && !appendMode) {
+            if (code == 416 && partFile.exists() && update.apkSizeBytes > 0L && partFile.length() == update.apkSizeBytes) {
+              if (outFile.exists()) outFile.delete()
+              partFile.renameTo(outFile)
+              return@withContext Result.success(outFile)
+            }
+            throw IllegalStateException("HTTP $code")
+          }
+
+          if (!appendMode && partFile.exists()) {
+            partFile.delete()
+          }
+
+          val baseBytes = if (appendMode) existingBytes else 0L
+          val contentLen = connection.contentLengthLong
+          val totalBytes =
+            when {
+              update.apkSizeBytes > 0L -> update.apkSizeBytes
+              contentLen > 0L -> baseBytes + contentLen
+              else -> -1L
+            }
+
+          var downloaded = baseBytes
+          onProgress(downloaded, totalBytes)
+
+          val buffer = ByteArray(64 * 1024)
+          connection.inputStream.use { input ->
+            FileOutputStream(partFile, appendMode).use { output ->
+              while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                output.write(buffer, 0, read)
+                downloaded += read
+                onProgress(downloaded, totalBytes)
+              }
+              output.flush()
+            }
+          }
+
+          if (totalBytes > 0L && partFile.length() < totalBytes) {
+            throw IllegalStateException(
+              "Incomplete download (${partFile.length()} / $totalBytes bytes)"
+            )
+          }
+
+          if (outFile.exists()) outFile.delete()
+          if (!partFile.renameTo(outFile)) {
+            partFile.copyTo(outFile, overwrite = true)
+            partFile.delete()
+          }
+          return@withContext Result.success(outFile)
+        } catch (e: Exception) {
+          lastError = e
+          if (attempt < maxAttempts) {
+            kotlinx.coroutines.delay(1_200L * attempt)
+          }
+        } finally {
+          connection?.disconnect()
+        }
+      }
+      Result.failure(lastError ?: IllegalStateException("Download failed"))
+    }
+
+  fun openDownloadInBrowser(context: Context, downloadUrl: String) {
+    val intent =
+      Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
+  }
 
   fun launchApkInstaller(context: Context, apkFile: File) {
     val contentUri =

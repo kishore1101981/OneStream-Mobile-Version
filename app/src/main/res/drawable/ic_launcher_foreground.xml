@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_onestream_foreground_1797427684374"
+        android:drawable="@drawable/ic_onestream_glass_1797441975169"
         android:gravity="center" />
 </layer-list>
