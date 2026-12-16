@@ -124,6 +124,23 @@ object VpnHelper {
     }
   }
 
+  fun isPlayStoreInstalled(context: Context): Boolean {
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.getPackageInfo(
+          "com.android.vending",
+          android.content.pm.PackageManager.PackageInfoFlags.of(0),
+        )
+      } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo("com.android.vending", 0)
+      }
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
   fun openCiscoInPlayStore(context: Context) {
     val marketIntent =
       Intent(
@@ -159,6 +176,14 @@ suspend fun checkServerReachability(targetUrl: String): ReachabilityResult =
           connectTimeout = 10_000
           readTimeout = 10_000
           instanceFollowRedirects = true
+          setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0",
+          )
+          setRequestProperty(
+            "Accept",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          )
         }
       val code = connection.responseCode
       if (code in 200..499) {

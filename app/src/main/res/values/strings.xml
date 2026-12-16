@@ -25,7 +25,10 @@
     <string name="vpn_dialog_title">Cisco Secure Client Required</string>
     <string name="vpn_dialog_message">OneStream Cloud requires an active Cisco Secure Client VPN connection. Please install Cisco Secure Client from Google Play and connect before signing in.</string>
     <string name="vpn_dialog_install">Open Play Store</string>
+    <string name="vpn_dialog_bypass">Bypass (Preview)</string>
     <string name="vpn_dialog_cancel">Cancel</string>
+    <string name="bypass_vpn_label">Bypass VPN Check (Preview Mode)</string>
+    <string name="bypass_vpn_subtitle">Allow connecting without Cisco Secure Client</string>
     <string name="update_dialog_title">Update Available (%1$s)</string>
     <string name="update_dialog_message">A newer version of OneStream Mobile is available on GitHub Releases. Would you like to download and install it now?</string>
     <string name="update_dialog_downloading">Downloading update…</string>
@@ -34,4 +37,16 @@
     <string name="update_check_up_to_date">OneStream is up to date (%1$s)</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_download_failed">Failed to download update: %1$s</string>
+    <string name="vpn_chip_connected">Cisco VPN Connected</string>
+    <string name="vpn_chip_disconnected">Cisco VPN Disconnected</string>
+    <string name="vpn_chip_bypass">Preview Mode (VPN Bypassed)</string>
+    <string name="subtitle_enterprise_client">Enterprise Mobile Workspace</string>
+    <string name="prompt_ok">OK</string>
+    <string name="prompt_select_option">Select Option</string>
+    <string name="prompt_username">Username</string>
+    <string name="prompt_password">Password</string>
+    <string name="popup_close_tab_desc">Close Popup Window</string>
+    <string name="popup_badge_label">Window %1$d</string>
+    <string name="download_success">Opened %1$s</string>
+    <string name="download_failed">Unable to open document: %1$s</string>
 </resources>

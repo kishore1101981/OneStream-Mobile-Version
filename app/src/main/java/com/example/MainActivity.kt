@@ -9,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -34,13 +33,24 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +62,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -61,6 +72,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,11 +106,12 @@ import com.example.ui.theme.TopBarContainer
 import com.example.ui.theme.TopBarContent
 import com.example.ui.theme.VersionPillBg
 import kotlinx.coroutines.launch
-import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.StorageController
+import org.mozilla.geckoview.WebResponse
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -135,9 +148,13 @@ fun OneStreamApp() {
   var savedServers by remember { mutableStateOf(OneStreamDefaults.getSavedServers(context)) }
   var isConnected by remember { mutableStateOf(false) }
   var isCheckingConnection by remember { mutableStateOf(false) }
+  var isVpnActive by remember(context) { mutableStateOf(VpnHelper.isVpnConnected(context)) }
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
   var showCiscoInstallDialog by remember { mutableStateOf(false) }
+  var bypassVpnCheck by remember(context) {
+    mutableStateOf(!VpnHelper.isPlayStoreInstalled(context))
+  }
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
   var isDownloadingUpdate by remember { mutableStateOf(false) }
@@ -171,6 +188,7 @@ fun OneStreamApp() {
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
+        isVpnActive = VpnHelper.isVpnConnected(context)
         checkUpdates(manualTrigger = false)
       }
     }
@@ -178,43 +196,53 @@ fun OneStreamApp() {
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
-  val onConnectClick: () -> Unit = {
-    when (val vpn = VpnHelper.checkVpnStatus(context)) {
-      is VpnCheckResult.NotInstalled -> {
-        showCiscoInstallDialog = true
-        statusBanner = StatusBanner(context.getString(R.string.vpn_dialog_title), StatusKind.ERROR)
-      }
-      is VpnCheckResult.LaunchRequired -> {
-        statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
-        context.startActivity(vpn.launchIntent)
-      }
-      is VpnCheckResult.Connected -> {
-        val normalized = OneStreamDefaults.normalizeServerUrl(serverInput)
-        isCheckingConnection = true
-        statusBanner = StatusBanner(context.getString(R.string.status_connecting), StatusKind.NEUTRAL)
-        scope.launch {
-          when (val reachability = checkServerReachability(normalized)) {
-            is ReachabilityResult.Success -> {
-              OneStreamDefaults.saveServer(context, serverInput.ifBlank { OneStreamDefaults.DEFAULT_SERVER_URL })
-              savedServers = OneStreamDefaults.getSavedServers(context)
-              isConnected = true
-              statusBanner =
-                StatusBanner(
-                  context.getString(R.string.status_connected, reachability.normalizedUrl),
-                  StatusKind.CONNECTED,
-                )
-            }
-            is ReachabilityResult.Failure -> {
-              isConnected = false
-              statusBanner =
-                StatusBanner(
-                  context.getString(R.string.status_connection_failed, reachability.reason),
-                  StatusKind.ERROR,
-                )
-            }
-          }
-          isCheckingConnection = false
+  val performServerConnect: () -> Unit = {
+    val normalized = OneStreamDefaults.normalizeServerUrl(serverInput)
+    isCheckingConnection = true
+    statusBanner = StatusBanner(context.getString(R.string.status_connecting), StatusKind.NEUTRAL)
+    scope.launch {
+      when (val reachability = checkServerReachability(normalized)) {
+        is ReachabilityResult.Success -> {
+          OneStreamDefaults.saveServer(
+            context,
+            serverInput.ifBlank { OneStreamDefaults.DEFAULT_SERVER_URL },
+          )
+          savedServers = OneStreamDefaults.getSavedServers(context)
+          isConnected = true
+          statusBanner =
+            StatusBanner(
+              context.getString(R.string.status_connected, reachability.normalizedUrl),
+              StatusKind.CONNECTED,
+            )
         }
+        is ReachabilityResult.Failure -> {
+          isConnected = false
+          statusBanner =
+            StatusBanner(
+              context.getString(R.string.status_connection_failed, reachability.reason),
+              StatusKind.ERROR,
+            )
+        }
+      }
+      isCheckingConnection = false
+    }
+  }
+
+  val onConnectClick: () -> Unit = {
+    isVpnActive = VpnHelper.isVpnConnected(context)
+    if (bypassVpnCheck) {
+      performServerConnect()
+    } else {
+      when (val vpn = VpnHelper.checkVpnStatus(context)) {
+        is VpnCheckResult.NotInstalled -> {
+          showCiscoInstallDialog = true
+          statusBanner = StatusBanner(context.getString(R.string.vpn_dialog_title), StatusKind.ERROR)
+        }
+        is VpnCheckResult.LaunchRequired -> {
+          statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
+          context.startActivity(vpn.launchIntent)
+        }
+        is VpnCheckResult.Connected -> performServerConnect()
       }
     }
   }
@@ -225,8 +253,11 @@ fun OneStreamApp() {
   }
 
   val onLogonClick: () -> Unit = {
+    isVpnActive = VpnHelper.isVpnConnected(context)
     if (!isConnected) {
       statusBanner = StatusBanner(context.getString(R.string.status_connect_first), StatusKind.ERROR)
+    } else if (bypassVpnCheck) {
+      activeWorkspaceUrl = OneStreamDefaults.normalizeServerUrl(serverInput)
     } else {
       when (val vpn = VpnHelper.checkVpnStatus(context)) {
         is VpnCheckResult.NotInstalled -> {
@@ -257,6 +288,8 @@ fun OneStreamApp() {
       savedServers = savedServers,
       isConnected = isConnected,
       isCheckingConnection = isCheckingConnection,
+      isVpnActive = isVpnActive,
+      bypassVpnCheck = bypassVpnCheck,
       statusBanner = statusBanner,
       snackbarHostState = snackbarHostState,
       onServerInputChange = {
@@ -267,6 +300,7 @@ fun OneStreamApp() {
         serverInput = it
         isConnected = false
       },
+      onBypassVpnChange = { bypassVpnCheck = it },
       onConnectClick = onConnectClick,
       onDisconnectClick = onDisconnectClick,
       onLogonClick = onLogonClick,
@@ -300,8 +334,20 @@ fun OneStreamApp() {
         }
       },
       dismissButton = {
-        TextButton(onClick = { showCiscoInstallDialog = false }) {
-          Text(stringResource(R.string.vpn_dialog_cancel))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          TextButton(
+            onClick = {
+              showCiscoInstallDialog = false
+              bypassVpnCheck = true
+              performServerConnect()
+            },
+            modifier = Modifier.testTag("cisco_bypass_button"),
+          ) {
+            Text(stringResource(R.string.vpn_dialog_bypass))
+          }
+          TextButton(onClick = { showCiscoInstallDialog = false }) {
+            Text(stringResource(R.string.vpn_dialog_cancel))
+          }
         }
       },
     )
@@ -377,7 +423,9 @@ private fun OneStreamTopBar(
 ) {
   val context = LocalContext.current
   val launcherBitmap = remember(context) {
-    ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(96, 96)?.asImageBitmap()
+    runCatching {
+      ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(96, 96)?.asImageBitmap()
+    }.getOrNull()
   }
 
   TopAppBar(
@@ -441,19 +489,29 @@ private fun LogonScreen(
   savedServers: List<String>,
   isConnected: Boolean,
   isCheckingConnection: Boolean,
+  isVpnActive: Boolean,
+  bypassVpnCheck: Boolean,
   statusBanner: StatusBanner?,
   snackbarHostState: SnackbarHostState,
   onServerInputChange: (String) -> Unit,
   onSelectSavedServer: (String) -> Unit,
+  onBypassVpnChange: (Boolean) -> Unit,
   onConnectClick: () -> Unit,
   onDisconnectClick: () -> Unit,
   onLogonClick: () -> Unit,
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
 ) {
+  val context = LocalContext.current
   var showSavedServersMenu by remember { mutableStateOf(false) }
   val isDark = isSystemInDarkTheme()
-  val buttonShape = RoundedCornerShape(3.dp)
+  val buttonShape = RoundedCornerShape(10.dp)
+
+  val launcherBitmap = remember(context) {
+    runCatching {
+      ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(128, 128)?.asImageBitmap()
+    }.getOrNull()
+  }
 
   Scaffold(
     contentWindowInsets = WindowInsets.safeDrawing,
@@ -472,63 +530,128 @@ private fun LogonScreen(
           .background(MaterialTheme.colorScheme.background)
           .padding(innerPadding)
           .verticalScroll(rememberScrollState())
-          .padding(24.dp),
+          .padding(horizontal = 20.dp, vertical = 24.dp),
       contentAlignment = Alignment.Center,
     ) {
-      Surface(
+      Column(
         modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-        shape = RoundedCornerShape(4.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        Column(
-          modifier = Modifier.fillMaxWidth().padding(24.dp),
-          verticalArrangement = Arrangement.spacedBy(16.dp),
+        // Branded Android App Header
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-          Text(
-            text = stringResource(R.string.authentication_header),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
+          if (launcherBitmap != null) {
+            Image(
+              bitmap = launcherBitmap,
+              contentDescription = stringResource(R.string.app_icon_desc),
+              modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
+            )
+          }
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              text = stringResource(R.string.app_name),
+              style = MaterialTheme.typography.headlineSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+              text = stringResource(R.string.subtitle_enterprise_client),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
 
+        // Live Cisco VPN / Preview Status Pill
+        val vpnColor =
+          when {
+            isVpnActive -> if (isDark) StatusGreenDark else StatusGreenLight
+            bypassVpnCheck -> MaterialTheme.colorScheme.primary
+            else -> if (isDark) StatusRedDark else StatusRedLight
+          }
+        val vpnText =
+          when {
+            isVpnActive -> stringResource(R.string.vpn_chip_connected)
+            bypassVpnCheck -> stringResource(R.string.vpn_chip_bypass)
+            else -> stringResource(R.string.vpn_chip_disconnected)
+          }
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(12.dp),
+          color = vpnColor.copy(alpha = 0.12f),
+          border = BorderStroke(1.dp, vpnColor.copy(alpha = 0.35f)),
+        ) {
           Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            OutlinedTextField(
-              value = serverInput,
-              onValueChange = onServerInputChange,
-              label = { Text(stringResource(R.string.server_address_label)) },
-              placeholder = { Text(stringResource(R.string.server_address_placeholder)) },
-              singleLine = true,
-              keyboardOptions =
-                KeyboardOptions(
-                  keyboardType = KeyboardType.Uri,
-                  imeAction = ImeAction.Done,
-                ),
-              keyboardActions = KeyboardActions(onDone = { onConnectClick() }),
-              modifier = Modifier.weight(1f).testTag("server_address_input"),
+            Icon(
+              imageVector = Icons.Filled.VpnKey,
+              contentDescription = null,
+              tint = vpnColor,
+              modifier = Modifier.size(18.dp),
+            )
+            Text(
+              text = vpnText,
+              color = vpnColor,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+        }
+
+        ElevatedCard(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(16.dp),
+          colors =
+            CardDefaults.elevatedCardColors(
+              containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+          elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+          ) {
+            Text(
+              text = stringResource(R.string.authentication_header),
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.onSurface,
             )
 
-            Box {
-              OutlinedButton(
-                onClick = { showSavedServersMenu = true },
-                shape = buttonShape,
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier =
-                  Modifier
-                    .heightIn(min = 56.dp)
-                    .widthIn(min = 48.dp)
-                    .testTag("saved_servers_button"),
-              ) {
-                Text(
-                  text = "...",
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-              }
+            Box(modifier = Modifier.fillMaxWidth()) {
+              OutlinedTextField(
+                value = serverInput,
+                onValueChange = onServerInputChange,
+                label = { Text(stringResource(R.string.server_address_label)) },
+                placeholder = { Text(stringResource(R.string.server_address_placeholder)) },
+                singleLine = true,
+                trailingIcon = {
+                  IconButton(
+                    onClick = { showSavedServersMenu = true },
+                    modifier = Modifier.testTag("saved_servers_button"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Filled.ArrowDropDown,
+                      contentDescription = stringResource(R.string.saved_servers_desc),
+                    )
+                  }
+                },
+                keyboardOptions =
+                  KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                  ),
+                keyboardActions = KeyboardActions(onDone = { onConnectClick() }),
+                modifier = Modifier.fillMaxWidth().testTag("server_address_input"),
+              )
+
               DropdownMenu(
                 expanded = showSavedServersMenu,
                 onDismissRequest = { showSavedServersMenu = false },
@@ -551,99 +674,145 @@ private fun LogonScreen(
                 }
               }
             }
-          }
 
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            OutlinedButton(
-              onClick = onConnectClick,
-              enabled = !isCheckingConnection,
-              shape = buttonShape,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-              colors =
-                ButtonDefaults.outlinedButtonColors(
-                  contentColor = MaterialTheme.colorScheme.primary,
-                ),
-              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("connect_button"),
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              if (isCheckingConnection) {
-                CircularProgressIndicator(
-                  modifier = Modifier.size(16.dp),
-                  strokeWidth = 2.dp,
+              Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                  text = stringResource(R.string.bypass_vpn_label),
+                  style = MaterialTheme.typography.bodyMedium,
+                  fontWeight = FontWeight.Medium,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = stringResource(R.string.bypass_vpn_subtitle),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              Switch(
+                checked = bypassVpnCheck,
+                onCheckedChange = onBypassVpnChange,
+                modifier = Modifier.testTag("bypass_vpn_switch"),
+              )
+            }
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Button(
+                onClick = onConnectClick,
+                enabled = !isCheckingConnection,
+                shape = buttonShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("connect_button"),
+              ) {
+                if (isCheckingConnection) {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                  )
+                } else {
+                  Icon(
+                    imageVector = Icons.Filled.Link,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.btn_connect), fontWeight = FontWeight.SemiBold)
+              }
+
+              OutlinedButton(
+                onClick = onDisconnectClick,
+                enabled = isConnected && !isCheckingConnection,
+                shape = buttonShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("disconnect_button"),
+              ) {
+                Text(stringResource(R.string.btn_disconnect), fontWeight = FontWeight.Medium)
+              }
+            }
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Button(
+                onClick = onLogonClick,
+                enabled = isConnected && !isCheckingConnection,
+                shape = buttonShape,
+                colors =
+                  ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                  ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logon_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Filled.Login,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.btn_logon), fontWeight = FontWeight.SemiBold)
               }
-              Text(stringResource(R.string.btn_connect), fontWeight = FontWeight.Medium)
-            }
 
-            OutlinedButton(
-              onClick = onDisconnectClick,
-              enabled = isConnected && !isCheckingConnection,
-              shape = buttonShape,
-              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("disconnect_button"),
-            ) {
-              Text(stringResource(R.string.btn_disconnect), fontWeight = FontWeight.Medium)
-            }
-          }
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            OutlinedButton(
-              onClick = onLogonClick,
-              enabled = isConnected && !isCheckingConnection,
-              shape = buttonShape,
-              border =
-                BorderStroke(
-                  1.dp,
-                  if (isConnected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outline,
-                ),
-              colors =
-                ButtonDefaults.outlinedButtonColors(
-                  contentColor = MaterialTheme.colorScheme.primary,
-                ),
-              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logon_button"),
-            ) {
-              Text(stringResource(R.string.btn_logon), fontWeight = FontWeight.SemiBold)
-            }
-
-            OutlinedButton(
-              onClick = onLogoffClick,
-              enabled = !isCheckingConnection,
-              shape = buttonShape,
-              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logoff_button"),
-            ) {
-              Text(stringResource(R.string.btn_logoff), fontWeight = FontWeight.Medium)
-            }
-          }
-
-          statusBanner?.let { banner ->
-            val statusColor =
-              when (banner.kind) {
-                StatusKind.CONNECTED -> if (isDark) StatusGreenDark else StatusGreenLight
-                StatusKind.ERROR -> if (isDark) StatusRedDark else StatusRedLight
-                StatusKind.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+              OutlinedButton(
+                onClick = onLogoffClick,
+                enabled = !isCheckingConnection,
+                shape = buttonShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logoff_button"),
+              ) {
+                Text(stringResource(R.string.btn_logoff), fontWeight = FontWeight.Medium)
               }
-            Text(
-              text = banner.message,
-              color = statusColor,
-              style = MaterialTheme.typography.bodySmall,
-              fontWeight = FontWeight.Medium,
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .border(
-                    width = 1.dp,
-                    color = statusColor.copy(alpha = 0.25f),
-                    shape = RoundedCornerShape(3.dp),
+            }
+
+            statusBanner?.let { banner ->
+              val statusColor =
+                when (banner.kind) {
+                  StatusKind.CONNECTED -> if (isDark) StatusGreenDark else StatusGreenLight
+                  StatusKind.ERROR -> if (isDark) StatusRedDark else StatusRedLight
+                  StatusKind.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+              val statusIcon =
+                when (banner.kind) {
+                  StatusKind.CONNECTED -> Icons.Filled.CheckCircle
+                  StatusKind.ERROR -> Icons.Filled.ErrorOutline
+                  StatusKind.NEUTRAL -> Icons.Filled.Info
+                }
+              Surface(
+                modifier = Modifier.fillMaxWidth().testTag("status_text"),
+                shape = RoundedCornerShape(10.dp),
+                color = statusColor.copy(alpha = 0.1f),
+                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.3f)),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Icon(
+                    imageVector = statusIcon,
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(18.dp),
                   )
-                  .padding(horizontal = 10.dp, vertical = 8.dp)
-                  .testTag("status_text"),
-            )
+                  Text(
+                    text = banner.message,
+                    color = statusColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                  )
+                }
+              }
+            }
           }
         }
       }
@@ -660,65 +829,148 @@ private fun OneStreamGeckoWorkspaceScreen(
   onLogoff: () -> Unit,
 ) {
   val context = LocalContext.current
-  val runtime = remember(context) { GeckoRuntime.getDefault(context.applicationContext) }
+  val scope = rememberCoroutineScope()
+  val runtime = remember(context) { GeckoRuntimeHolder.getOrCreate(context) }
+
   var isDesktopMode by remember { mutableStateOf(true) }
   var loadProgress by remember { mutableFloatStateOf(0f) }
   var isPageLoading by remember { mutableStateOf(true) }
   var canGoBack by remember { mutableStateOf(false) }
   var geckoViewHost by remember { mutableStateOf<GeckoView?>(null) }
+  var activePrompt by remember { mutableStateOf<ActiveGeckoPrompt?>(null) }
 
-  val session = remember(targetUrl) {
-    GeckoSession(
-      GeckoSessionSettings.Builder()
-        .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-        .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
-        .build()
-    ).apply {
-      progressDelegate =
-        object : GeckoSession.ProgressDelegate {
-          override fun onPageStart(session: GeckoSession, url: String) {
+  val sessionStack = remember(targetUrl) { mutableStateListOf<GeckoSession>() }
+  val promptDelegate = remember(targetUrl) {
+    OneStreamPromptDelegate { prompt -> activePrompt = prompt }
+  }
+
+  lateinit var attachDelegates: (GeckoSession) -> Unit
+  attachDelegates = { geckoSession ->
+    geckoSession.promptDelegate = promptDelegate
+    geckoSession.progressDelegate =
+      object : GeckoSession.ProgressDelegate {
+        override fun onPageStart(session: GeckoSession, url: String) {
+          if (session === sessionStack.lastOrNull()) {
             isPageLoading = true
             loadProgress = 0.08f
           }
+        }
 
-          override fun onProgressChange(session: GeckoSession, progress: Int) {
+        override fun onProgressChange(session: GeckoSession, progress: Int) {
+          if (session === sessionStack.lastOrNull()) {
             loadProgress = (progress / 100f).coerceIn(0f, 1f)
             isPageLoading = progress in 1..99
           }
+        }
 
-          override fun onPageStop(session: GeckoSession, success: Boolean) {
+        override fun onPageStop(session: GeckoSession, success: Boolean) {
+          if (session === sessionStack.lastOrNull()) {
             isPageLoading = false
             loadProgress = 1f
           }
         }
-      navigationDelegate =
-        object : GeckoSession.NavigationDelegate {
-          override fun onCanGoBack(session: GeckoSession, canGoBackValue: Boolean) {
+      }
+
+    geckoSession.navigationDelegate =
+      object : GeckoSession.NavigationDelegate {
+        override fun onCanGoBack(session: GeckoSession, canGoBackValue: Boolean) {
+          if (session === sessionStack.lastOrNull()) {
             canGoBack = canGoBackValue
           }
         }
-      open(runtime)
-      loadUri(targetUrl)
+
+        override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
+          val childSession = GeckoSession(buildOneStreamSessionSettings(isDesktopMode))
+          attachDelegates(childSession)
+          sessionStack.add(childSession)
+          canGoBack = false
+          return GeckoResult.fromValue(childSession)
+        }
+      }
+
+    geckoSession.contentDelegate =
+      object : GeckoSession.ContentDelegate {
+        override fun onCloseRequest(session: GeckoSession) {
+          if (sessionStack.size > 1) {
+            sessionStack.remove(session)
+            session.close()
+          }
+        }
+
+        override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+          scope.launch {
+            saveAndOpenExternalResponse(context, response)
+              .onSuccess { fileName ->
+                snackbarHostState.showSnackbar(
+                  context.getString(R.string.download_success, fileName)
+                )
+              }
+              .onFailure { err ->
+                snackbarHostState.showSnackbar(
+                  context.getString(
+                    R.string.download_failed,
+                    err.localizedMessage ?: "Download error",
+                  )
+                )
+              }
+          }
+        }
+
+        override fun onCrash(session: GeckoSession) {
+          session.open(runtime)
+          session.reload()
+        }
+
+        override fun onKill(session: GeckoSession) {
+          session.open(runtime)
+          session.reload()
+        }
+      }
+  }
+
+  remember(targetUrl) {
+    if (sessionStack.isEmpty()) {
+      val rootSession = GeckoSession(buildOneStreamSessionSettings(isDesktopMode))
+      attachDelegates(rootSession)
+      rootSession.open(runtime)
+      rootSession.loadUri(targetUrl)
+      sessionStack.add(rootSession)
+    }
+    true
+  }
+
+  val currentSession = sessionStack.lastOrNull()
+
+  val closeTopPopup: () -> Unit = {
+    if (sessionStack.size > 1) {
+      val top = sessionStack.removeAt(sessionStack.lastIndex)
+      geckoViewHost?.releaseSession()
+      top.close()
     }
   }
 
   val performLogoff: () -> Unit = {
     geckoViewHost?.releaseSession()
     runtime.storageController.clearData(StorageController.ClearFlags.ALL)
-    session.close()
+    sessionStack.toList().forEach { it.close() }
+    sessionStack.clear()
     onLogoff()
   }
 
-  DisposableEffect(session) {
+  DisposableEffect(targetUrl) {
     onDispose {
       geckoViewHost?.releaseSession()
-      session.close()
+      sessionStack.toList().forEach { it.close() }
+      sessionStack.clear()
     }
   }
 
   BackHandler {
-    if (canGoBack) {
-      session.goBack()
+    val active = currentSession
+    if (canGoBack && active != null) {
+      active.goBack()
+    } else if (sessionStack.size > 1) {
+      closeTopPopup()
     } else {
       performLogoff()
     }
@@ -732,6 +984,35 @@ private fun OneStreamGeckoWorkspaceScreen(
         installedVersion = installedVersion,
         onVersionClick = onVersionClick,
         extraActions = {
+          if (sessionStack.size > 1) {
+            Row(
+              modifier =
+                Modifier
+                  .minimumInteractiveComponentSize()
+                  .padding(end = 6.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(VersionPillBg)
+                  .clickable(onClick = closeTopPopup)
+                  .padding(horizontal = 8.dp, vertical = 5.dp)
+                  .testTag("close_popup_pill"),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text(
+                text = stringResource(R.string.popup_badge_label, sessionStack.size),
+                color = TopBarContent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+              )
+              Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = stringResource(R.string.popup_close_tab_desc),
+                tint = TopBarContent,
+                modifier = Modifier.size(14.dp),
+              )
+            }
+          }
+
           Box(
             modifier =
               Modifier
@@ -741,14 +1022,16 @@ private fun OneStreamGeckoWorkspaceScreen(
                 .background(ModePillBlue)
                 .clickable {
                   isDesktopMode = !isDesktopMode
-                  if (isDesktopMode) {
-                    session.settings.userAgentMode = GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
-                    session.settings.viewportMode = GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
-                  } else {
-                    session.settings.userAgentMode = GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-                    session.settings.viewportMode = GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+                  sessionStack.forEach { s ->
+                    if (isDesktopMode) {
+                      s.settings.userAgentMode = GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+                      s.settings.viewportMode = GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
+                    } else {
+                      s.settings.userAgentMode = GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+                      s.settings.viewportMode = GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+                    }
                   }
-                  session.reload()
+                  currentSession?.reload()
                 }
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .testTag("mode_toggle_pill"),
@@ -766,7 +1049,7 @@ private fun OneStreamGeckoWorkspaceScreen(
           }
 
           IconButton(
-            onClick = { session.reload() },
+            onClick = { currentSession?.reload() },
             modifier = Modifier.testTag("refresh_button"),
           ) {
             Icon(
@@ -802,27 +1085,34 @@ private fun OneStreamGeckoWorkspaceScreen(
         )
       }
 
-      AndroidView(
-        modifier = Modifier.fillMaxSize().weight(1f),
-        factory = { ctx ->
-          GeckoView(ctx).apply {
-            layoutParams =
-              ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-              )
-            setSession(session)
-            geckoViewHost = this
-          }
-        },
-        update = { view ->
-          geckoViewHost = view
-          if (view.session !== session) {
-            view.releaseSession()
-            view.setSession(session)
-          }
-        },
-      )
+      if (currentSession != null) {
+        AndroidView(
+          modifier = Modifier.fillMaxSize().weight(1f),
+          factory = { ctx ->
+            GeckoView(ctx).apply {
+              layoutParams =
+                ViewGroup.LayoutParams(
+                  ViewGroup.LayoutParams.MATCH_PARENT,
+                  ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+              setSession(currentSession)
+              geckoViewHost = this
+            }
+          },
+          update = { view ->
+            geckoViewHost = view
+            if (view.session !== currentSession) {
+              view.releaseSession()
+              view.setSession(currentSession)
+            }
+          },
+        )
+      }
     }
   }
+
+  GeckoPromptDialogHost(
+    activePrompt = activePrompt,
+    onDismissed = { activePrompt = null },
+  )
 }
