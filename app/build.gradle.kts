@@ -11,13 +11,18 @@ android {
     applicationId = "com.aistudio.onestream.kmxqvp"
     minSdk = 26
     targetSdk = 35
-    versionCode = 43
-    versionName = "1.0.43"
+    versionCode = 44
+    versionName = "1.0.44"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
-      abiFilters += listOf("arm64-v8a", "x86_64")
+      val abiTarget = project.findProperty("abiTarget")?.toString()
+      if (!abiTarget.isNullOrBlank()) {
+        abiFilters += abiTarget.split(",").map { it.trim() }
+      } else {
+        abiFilters += listOf("arm64-v8a", "x86_64")
+      }
     }
   }
 
