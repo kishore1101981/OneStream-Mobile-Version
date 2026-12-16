@@ -566,7 +566,14 @@ internal fun UpdateAvailableDialog(
   AlertDialog(
     onDismissRequest = { if (!isDownloadingUpdate) onDismiss() },
     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-    title = { Text(stringResource(R.string.update_dialog_title, update.tagName)) },
+    icon = {
+      OneStreamGlassLogo(size = 46.dp, cornerRadius = 12.dp)
+    },
+    title = {
+      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(stringResource(R.string.update_dialog_title, update.tagName))
+      }
+    },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.update_dialog_message))
