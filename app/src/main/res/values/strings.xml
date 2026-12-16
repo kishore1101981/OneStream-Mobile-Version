@@ -25,10 +25,7 @@
     <string name="vpn_dialog_title">Cisco Secure Client Required</string>
     <string name="vpn_dialog_message">OneStream Cloud requires an active Cisco Secure Client VPN connection. Please install Cisco Secure Client from Google Play and connect before signing in.</string>
     <string name="vpn_dialog_install">Open Play Store</string>
-    <string name="vpn_dialog_bypass">Bypass (Preview)</string>
     <string name="vpn_dialog_cancel">Cancel</string>
-    <string name="bypass_vpn_label">Bypass VPN Check (Preview Mode)</string>
-    <string name="bypass_vpn_subtitle">Allow connecting without Cisco Secure Client</string>
     <string name="update_dialog_title">Update Available (%1$s)</string>
     <string name="update_dialog_message">A newer version of OneStream Mobile is available on GitHub Releases. Would you like to download and install it now?</string>
     <string name="update_dialog_downloading">Downloading update…</string>
@@ -41,8 +38,7 @@
     <string name="update_download_failed">Failed to download update: %1$s</string>
     <string name="vpn_chip_connected">Cisco VPN Connected</string>
     <string name="vpn_chip_disconnected">Cisco VPN Disconnected</string>
-    <string name="vpn_chip_bypass">Preview Mode (VPN Bypassed)</string>
-    <string name="subtitle_enterprise_client">Enterprise Mobile Workspace</string>
+    <string name="subtitle_enterprise_client">Enterprise Mobile</string>
     <string name="prompt_ok">OK</string>
     <string name="prompt_select_option">Select Option</string>
     <string name="prompt_username">Username</string>
@@ -56,8 +52,7 @@
     <string name="menu_switch_to_desktop">Switch to Desktop View</string>
     <string name="menu_reload_workspace">Reload Workspace</string>
     <string name="menu_check_updates">Check Updates (v%1$s)</string>
-    <string name="workspace_subtitle">Enterprise Workspace</string>
-    <string name="workspace_popup_subtitle">Detail Window %1$d</string>
+    <string name="workspace_popup_subtitle">Window %1$d</string>
     <string name="workspace_connecting_title">Connecting to OneStream…</string>
     <string name="workspace_error_title">Unable to load OneStream</string>
     <string name="workspace_retry_btn">Retry</string>

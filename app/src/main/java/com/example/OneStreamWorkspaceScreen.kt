@@ -388,7 +388,7 @@ internal fun OneStreamWorkspaceScreen(
     if (webViewStack.size > 1) {
       stringResource(R.string.workspace_popup_subtitle, webViewStack.size)
     } else {
-      stringResource(R.string.workspace_subtitle)
+      null
     }
 
   AppAmbientBackdrop {

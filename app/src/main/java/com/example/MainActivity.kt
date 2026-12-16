@@ -1,5 +1,8 @@
 package com.example
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -35,6 +38,18 @@ class MainActivity : ComponentActivity() {
   }
 }
 
+private tailrec fun Context.findActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+  }
+
+private fun exitAppCleanly(context: Context) {
+  val activity = context.findActivity() ?: return
+  activity.finishAndRemoveTask()
+}
+
 @Composable
 fun OneStreamApp() {
   val context = LocalContext.current
@@ -61,9 +76,6 @@ fun OneStreamApp() {
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
   var showCiscoInstallDialog by remember { mutableStateOf(false) }
-  var bypassVpnCheck by remember(context) {
-    mutableStateOf(!VpnHelper.isPlayStoreInstalled(context))
-  }
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
   var isDownloadingUpdate by remember { mutableStateOf(false) }
@@ -71,7 +83,6 @@ fun OneStreamApp() {
   var totalUpdateBytes by remember { mutableLongStateOf(-1L) }
   var updateDownloadError by remember { mutableStateOf<String?>(null) }
 
-  // Warm up Chromium CookieManager early so WebView opens without cold-init lag
   LaunchedEffect(Unit) {
     runCatching { CookieManager.getInstance() }
   }
@@ -154,7 +165,6 @@ fun OneStreamApp() {
           )
           savedServers = OneStreamDefaults.getSavedServers(context)
           isConnected = true
-          // Immediately preload OneStream/Boyd SSO in background so Logon opens instantaneously
           warmUpWorkspaceWebView(reachability.normalizedUrl)
           statusBanner =
             StatusBanner(
@@ -178,35 +188,32 @@ fun OneStreamApp() {
 
   val onConnectClick: () -> Unit = {
     isVpnActive = VpnHelper.isVpnConnected(context)
-    if (bypassVpnCheck) {
-      performServerConnect()
-    } else {
-      when (val vpn = VpnHelper.checkVpnStatus(context)) {
-        is VpnCheckResult.NotInstalled -> {
-          showCiscoInstallDialog = true
-          statusBanner = StatusBanner(context.getString(R.string.vpn_dialog_title), StatusKind.ERROR)
-        }
-        is VpnCheckResult.LaunchRequired -> {
-          statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
-          context.startActivity(vpn.launchIntent)
-        }
-        is VpnCheckResult.Connected -> performServerConnect()
+    when (val vpn = VpnHelper.checkVpnStatus(context)) {
+      is VpnCheckResult.NotInstalled -> {
+        showCiscoInstallDialog = true
+        statusBanner = StatusBanner(context.getString(R.string.vpn_dialog_title), StatusKind.ERROR)
       }
+      is VpnCheckResult.LaunchRequired -> {
+        statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
+        context.startActivity(vpn.launchIntent)
+      }
+      is VpnCheckResult.Connected -> performServerConnect()
     }
   }
 
-  val onDisconnectClick: () -> Unit = {
+  val onDisconnectAndExit: () -> Unit = {
     isConnected = false
+    preloadedWebView?.let { wv ->
+      OneStreamWebConfig.clearAllSessionData(listOf(wv))
+    }
     disposePreloadedWebView()
-    statusBanner = StatusBanner(context.getString(R.string.status_disconnected), StatusKind.NEUTRAL)
+    exitAppCleanly(context)
   }
 
   val onLogonClick: () -> Unit = {
     isVpnActive = VpnHelper.isVpnConnected(context)
     if (!isConnected) {
       statusBanner = StatusBanner(context.getString(R.string.status_connect_first), StatusKind.ERROR)
-    } else if (bypassVpnCheck) {
-      activeWorkspaceUrl = OneStreamDefaults.normalizeServerUrl(serverInput)
     } else {
       when (val vpn = VpnHelper.checkVpnStatus(context)) {
         is VpnCheckResult.NotInstalled -> {
@@ -223,14 +230,14 @@ fun OneStreamApp() {
     }
   }
 
-  val onLogoffLocal: () -> Unit = {
+  val onLogoffAndExit: () -> Unit = {
     activeWorkspaceUrl = null
     isConnected = false
     preloadedWebView?.let { wv ->
       OneStreamWebConfig.clearAllSessionData(listOf(wv))
     }
     disposePreloadedWebView()
-    statusBanner = StatusBanner(context.getString(R.string.status_logged_off), StatusKind.NEUTRAL)
+    exitAppCleanly(context)
   }
 
   OneStreamTheme(themeStyle = activeTheme) {
@@ -244,7 +251,6 @@ fun OneStreamApp() {
         isConnected = isConnected,
         isCheckingConnection = isCheckingConnection,
         isVpnActive = isVpnActive,
-        bypassVpnCheck = bypassVpnCheck,
         statusBanner = statusBanner,
         snackbarHostState = snackbarHostState,
         onServerInputChange = {
@@ -259,11 +265,10 @@ fun OneStreamApp() {
           isConnected = false
           disposePreloadedWebView()
         },
-        onBypassVpnChange = { bypassVpnCheck = it },
         onConnectClick = onConnectClick,
-        onDisconnectClick = onDisconnectClick,
+        onDisconnectClick = onDisconnectAndExit,
         onLogonClick = onLogonClick,
-        onLogoffClick = onLogoffLocal,
+        onLogoffClick = onLogoffAndExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onOpenThemePicker = { showThemeDialog = true },
       )
@@ -277,7 +282,7 @@ fun OneStreamApp() {
         snackbarHostState = snackbarHostState,
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onOpenThemePicker = { showThemeDialog = true },
-        onLogoff = onLogoffLocal,
+        onLogoff = onLogoffAndExit,
       )
     }
 
@@ -297,11 +302,6 @@ fun OneStreamApp() {
         onOpenPlayStore = {
           showCiscoInstallDialog = false
           VpnHelper.openCiscoInPlayStore(context)
-        },
-        onBypass = {
-          showCiscoInstallDialog = false
-          bypassVpnCheck = true
-          performServerConnect()
         },
         onDismiss = { showCiscoInstallDialog = false },
       )

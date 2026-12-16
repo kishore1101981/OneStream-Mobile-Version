@@ -2,7 +2,6 @@ package com.example
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +47,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,12 +96,10 @@ internal fun LogonScreen(
   isConnected: Boolean,
   isCheckingConnection: Boolean,
   isVpnActive: Boolean,
-  bypassVpnCheck: Boolean,
   statusBanner: StatusBanner?,
   snackbarHostState: SnackbarHostState,
   onServerInputChange: (String) -> Unit,
   onSelectSavedServer: (String) -> Unit,
-  onBypassVpnChange: (Boolean) -> Unit,
   onConnectClick: () -> Unit,
   onDisconnectClick: () -> Unit,
   onLogonClick: () -> Unit,
@@ -125,7 +121,7 @@ internal fun LogonScreen(
       topBar = {
         OneStreamTopBar(
           installedVersion = installedVersion,
-          subtitle = activeTheme.displayName,
+          subtitle = null,
           showVersionPill = true,
           onVersionClick = onVersionClick,
           extraActions = {
@@ -230,16 +226,16 @@ internal fun LogonScreen(
           }
 
           val vpnColor =
-            when {
-              isVpnActive -> if (isDark) StatusGreenDark else StatusGreenLight
-              bypassVpnCheck -> MaterialTheme.colorScheme.primary
-              else -> if (isDark) StatusRedDark else StatusRedLight
+            if (isVpnActive) {
+              if (isDark) StatusGreenDark else StatusGreenLight
+            } else {
+              if (isDark) StatusRedDark else StatusRedLight
             }
           val vpnText =
-            when {
-              isVpnActive -> stringResource(R.string.vpn_chip_connected)
-              bypassVpnCheck -> stringResource(R.string.vpn_chip_bypass)
-              else -> stringResource(R.string.vpn_chip_disconnected)
+            if (isVpnActive) {
+              stringResource(R.string.vpn_chip_connected)
+            } else {
+              stringResource(R.string.vpn_chip_disconnected)
             }
           Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -339,31 +335,6 @@ internal fun LogonScreen(
                     }
                   }
                 }
-              }
-
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                  Text(
-                    text = stringResource(R.string.bypass_vpn_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                  Text(
-                    text = stringResource(R.string.bypass_vpn_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-                Switch(
-                  checked = bypassVpnCheck,
-                  onCheckedChange = onBypassVpnChange,
-                  modifier = Modifier.testTag("bypass_vpn_switch"),
-                )
               }
 
               Row(
@@ -525,19 +496,17 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.48",
+      installedVersion = "1.0.49",
       activeTheme = OneStreamThemeStyle.IOS_LIQUID_GLASS,
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
       isCheckingConnection = false,
       isVpnActive = false,
-      bypassVpnCheck = true,
       statusBanner = null,
       snackbarHostState = remember { SnackbarHostState() },
       onServerInputChange = {},
       onSelectSavedServer = {},
-      onBypassVpnChange = {},
       onConnectClick = {},
       onDisconnectClick = {},
       onLogonClick = {},
@@ -551,7 +520,6 @@ private fun LogonScreenPreview() {
 @Composable
 internal fun CiscoInstallDialog(
   onOpenPlayStore: () -> Unit,
-  onBypass: () -> Unit,
   onDismiss: () -> Unit,
 ) {
   AlertDialog(
@@ -568,16 +536,8 @@ internal fun CiscoInstallDialog(
       }
     },
     dismissButton = {
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(
-          onClick = onBypass,
-          modifier = Modifier.testTag("cisco_bypass_button"),
-        ) {
-          Text(stringResource(R.string.vpn_dialog_bypass))
-        }
-        TextButton(onClick = onDismiss) {
-          Text(stringResource(R.string.vpn_dialog_cancel))
-        }
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.vpn_dialog_cancel))
       }
     },
   )
