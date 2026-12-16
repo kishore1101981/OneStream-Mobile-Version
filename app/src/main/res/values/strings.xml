@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">OneStream</string>
+    <string name="app_bar_title">OneStream</string>
+    <string name="app_icon_desc">OneStream Logo</string>
+    <string name="authentication_header">Authentication</string>
+    <string name="server_address_label">Server Address</string>
+    <string name="server_address_placeholder">https://boydcorp.onestreamcloud.com</string>
+    <string name="saved_servers_desc">Saved Server Addresses</string>
+    <string name="saved_servers_empty">No saved server addresses</string>
+    <string name="btn_connect">Connect</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="btn_logon">Logon</string>
+    <string name="btn_logoff">Logoff</string>
+    <string name="mode_desktop">Desktop</string>
+    <string name="mode_mobile">Mobile</string>
+    <string name="action_refresh_desc">Refresh Page</string>
+    <string name="action_logoff_desc">Logoff</string>
+    <string name="status_connecting">Checking server reachability…</string>
+    <string name="status_connected">Connected to %1$s</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_logged_off">Logged off from OneStream</string>
+    <string name="status_vpn_required">Cisco Secure Client VPN is not connected. Launching VPN client…</string>
+    <string name="status_connection_failed">Unable to reach server (%1$s)</string>
+    <string name="status_connect_first">Connect to a server first or enter a valid Server Address</string>
+    <string name="vpn_dialog_title">Cisco Secure Client Required</string>
+    <string name="vpn_dialog_message">OneStream Cloud requires an active Cisco Secure Client VPN connection. Please install Cisco Secure Client from Google Play and connect before signing in.</string>
+    <string name="vpn_dialog_install">Open Play Store</string>
+    <string name="vpn_dialog_cancel">Cancel</string>
+    <string name="update_dialog_title">Update Available (%1$s)</string>
+    <string name="update_dialog_message">A newer version of OneStream Mobile is available on GitHub Releases. Would you like to download and install it now?</string>
+    <string name="update_dialog_downloading">Downloading update…</string>
+    <string name="update_dialog_download_btn">Download &amp; Install</string>
+    <string name="update_dialog_later_btn">Later</string>
+    <string name="update_check_up_to_date">OneStream is up to date (%1$s)</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_download_failed">Failed to download update: %1$s</string>
+</resources>

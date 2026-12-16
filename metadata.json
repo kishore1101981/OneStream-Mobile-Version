@@ -1,0 +1,6 @@
+{
+  "name": "OneStream",
+  "description": "Native Android mobile client for OneStream Cloud with Cisco Secure Client VPN integration, GeckoView workspace, and GitHub Releases auto-updater.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
