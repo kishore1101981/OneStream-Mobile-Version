@@ -59,4 +59,10 @@
     <string name="workspace_subtitle">Enterprise Workspace</string>
     <string name="workspace_popup_subtitle">Detail Window %1$d</string>
     <string name="workspace_connecting_title">Connecting to OneStream…</string>
+    <string name="workspace_error_title">Unable to load OneStream</string>
+    <string name="workspace_retry_btn">Retry</string>
+    <string name="menu_theme_style">Theme Style</string>
+    <string name="theme_dialog_title">Choose App Theme</string>
+    <string name="theme_dialog_subtitle">Switch visual style &amp; glass translucency</string>
+    <string name="theme_dialog_done">Done</string>
 </resources>

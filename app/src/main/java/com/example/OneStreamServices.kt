@@ -23,6 +23,7 @@ object OneStreamDefaults {
   private const val PREFS_NAME = "onestream_mobile_prefs"
   private const val KEY_SAVED_SERVERS = "saved_servers"
   private const val KEY_LAST_SERVER = "last_server"
+  private const val KEY_THEME_STYLE = "theme_style"
 
   fun normalizeServerUrl(rawInput: String): String {
     val trimmed = rawInput.trim().ifBlank { DEFAULT_SERVER_URL }
@@ -76,6 +77,16 @@ object OneStreamDefaults {
       .putStringSet(KEY_SAVED_SERVERS, existing)
       .putString(KEY_LAST_SERVER, cleanInput.ifEmpty { DEFAULT_SERVER_URL })
       .apply()
+  }
+
+  fun getSavedThemeStyleName(context: Context): String? {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    return prefs.getString(KEY_THEME_STYLE, null)
+  }
+
+  fun saveThemeStyleName(context: Context, styleName: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().putString(KEY_THEME_STYLE, styleName).apply()
   }
 
   fun getAppVersionName(context: Context): String {

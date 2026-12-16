@@ -8,8 +8,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,10 +20,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,22 +34,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -57,31 +59,44 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.ui.theme.ModePillBlue
+import com.example.ui.theme.LocalGlassTokens
+import com.example.ui.theme.OneStreamThemeStyle
+import com.example.ui.theme.TopBarContent
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun OneStreamWorkspaceScreen(
   targetUrl: String,
   installedVersion: String,
+  activeTheme: OneStreamThemeStyle,
+  preloadedWebView: WebView?,
+  onConsumePreloadedWebView: () -> Unit,
   snackbarHostState: SnackbarHostState,
   onVersionClick: () -> Unit,
+  onOpenThemePicker: () -> Unit,
   onLogoff: () -> Unit,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val glass = LocalGlassTokens.current
+  val webBgColor = MaterialTheme.colorScheme.background.toArgb()
 
-  var isDesktopMode by remember { mutableStateOf(true) }
+  // Default to Mobile View (matches OneStream's responsive mobile UI and avoids heavy desktop WASM stalls)
+  var isDesktopMode by remember { mutableStateOf(false) }
   var loadProgress by remember { mutableFloatStateOf(0f) }
   var isPageLoading by remember { mutableStateOf(true) }
   var hasCompletedInitialLoad by remember(targetUrl) { mutableStateOf(false) }
+  var loadErrorMessage by remember(targetUrl) { mutableStateOf<String?>(null) }
   var showOptionsMenu by remember { mutableStateOf(false) }
   var activePrompt by remember { mutableStateOf<ActiveWebPrompt?>(null) }
   var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -98,19 +113,21 @@ internal fun OneStreamWorkspaceScreen(
 
   val webViewStack = remember(targetUrl) { mutableStateListOf<WebView>() }
 
+  lateinit var attachClients: (WebView) -> WebView
   lateinit var createConfiguredWebView: (Boolean) -> WebView
-  createConfiguredWebView = { desktopMode ->
-    WebView(context).apply {
+
+  attachClients = { webView ->
+    webView.apply {
       layoutParams =
         ViewGroup.LayoutParams(
           ViewGroup.LayoutParams.MATCH_PARENT,
           ViewGroup.LayoutParams.MATCH_PARENT,
         )
-      setBackgroundColor(android.graphics.Color.TRANSPARENT)
+      setBackgroundColor(webBgColor)
       overScrollMode = View.OVER_SCROLL_NEVER
       isVerticalScrollBarEnabled = true
       isHorizontalScrollBarEnabled = true
-      OneStreamWebConfig.applySettings(this, desktopMode)
+      OneStreamWebConfig.applySettings(this, isDesktopMode)
 
       webViewClient =
         object : WebViewClient() {
@@ -118,17 +135,53 @@ internal fun OneStreamWorkspaceScreen(
             if (view === webViewStack.lastOrNull()) {
               isPageLoading = true
               loadProgress = 0.08f
+              loadErrorMessage = null
             }
-            OneStreamWebConfig.injectCompatShim(view)
+          }
+
+          override fun onPageCommitVisible(view: WebView?, url: String?) {
+            if (view === webViewStack.lastOrNull()) {
+              hasCompletedInitialLoad = true
+            }
           }
 
           override fun onPageFinished(view: WebView?, url: String?) {
-            OneStreamWebConfig.injectCompatShim(view)
+            OneStreamWebConfig.flushCookies()
             if (view === webViewStack.lastOrNull()) {
               isPageLoading = false
               loadProgress = 1f
               hasCompletedInitialLoad = true
             }
+          }
+
+          override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: WebResourceError?,
+          ) {
+            if (request?.isForMainFrame == true && view === webViewStack.lastOrNull()) {
+              isPageLoading = false
+              hasCompletedInitialLoad = true
+              loadErrorMessage = error?.description?.toString()?.ifBlank { null }
+                ?: context.getString(R.string.workspace_error_title)
+            }
+          }
+
+          override fun onRenderProcessGone(
+            view: WebView?,
+            detail: RenderProcessGoneDetail?,
+          ): Boolean {
+            if (view != null) {
+              val index = webViewStack.indexOf(view)
+              val currentUrl = view.url ?: targetUrl
+              view.destroy()
+              if (index >= 0) {
+                val replacement = createConfiguredWebView(isDesktopMode)
+                webViewStack[index] = replacement
+                replacement.loadUrl(currentUrl)
+              }
+            }
+            return true
           }
 
           override fun shouldOverrideUrlLoading(
@@ -155,7 +208,7 @@ internal fun OneStreamWorkspaceScreen(
             if (view === webViewStack.lastOrNull()) {
               loadProgress = (newProgress / 100f).coerceIn(0f, 1f)
               isPageLoading = newProgress in 1..99
-              if (newProgress >= 90) {
+              if (newProgress >= 35) {
                 hasCompletedInitialLoad = true
               }
             }
@@ -259,13 +312,35 @@ internal fun OneStreamWorkspaceScreen(
     }
   }
 
-  remember(targetUrl) {
-    if (webViewStack.isEmpty()) {
-      val rootWebView = createConfiguredWebView(isDesktopMode)
-      rootWebView.loadUrl(targetUrl)
-      webViewStack.add(rootWebView)
+  createConfiguredWebView = { desktopMode ->
+    WebView(context).also { wv ->
+      OneStreamWebConfig.applySettings(wv, desktopMode)
+      attachClients(wv)
     }
-    true
+  }
+
+  LaunchedEffect(targetUrl) {
+    if (webViewStack.isEmpty()) {
+      val adopted = preloadedWebView
+      if (adopted != null) {
+        onConsumePreloadedWebView()
+        attachClients(adopted)
+        val initialProgress = adopted.progress
+        if (initialProgress >= 35 || !adopted.url.isNullOrBlank()) {
+          hasCompletedInitialLoad = true
+        }
+        loadProgress = (initialProgress / 100f).coerceIn(0.08f, 1f)
+        isPageLoading = initialProgress in 1..99
+        webViewStack.add(adopted)
+        if (adopted.url.isNullOrBlank()) {
+          adopted.loadUrl(targetUrl)
+        }
+      } else {
+        val rootWebView = createConfiguredWebView(isDesktopMode)
+        webViewStack.add(rootWebView)
+        rootWebView.loadUrl(targetUrl)
+      }
+    }
   }
 
   val currentWebView = webViewStack.lastOrNull()
@@ -316,193 +391,273 @@ internal fun OneStreamWorkspaceScreen(
       stringResource(R.string.workspace_subtitle)
     }
 
-  Scaffold(
-    contentWindowInsets = WindowInsets.safeDrawing,
-    snackbarHost = { SnackbarHost(snackbarHostState) },
-    topBar = {
-      OneStreamTopBar(
-        installedVersion = installedVersion,
-        subtitle = topBarSubtitle,
-        showVersionPill = false,
-        onVersionClick = onVersionClick,
-        onBackClick = if (webViewStack.size > 1) closeTopPopup else null,
-        extraActions = {
-          IconButton(
-            onClick = performLogoff,
-            modifier = Modifier.testTag("workspace_logoff_button"),
-          ) {
-            Icon(
-              painter = painterResource(id = R.drawable.ic_logout),
+  AppAmbientBackdrop {
+    Scaffold(
+      containerColor = Color.Transparent,
+      contentWindowInsets = WindowInsets.safeDrawing,
+      snackbarHost = { SnackbarHost(snackbarHostState) },
+      topBar = {
+        OneStreamTopBar(
+          installedVersion = installedVersion,
+          subtitle = topBarSubtitle,
+          showVersionPill = false,
+          onVersionClick = onVersionClick,
+          onBackClick = if (webViewStack.size > 1) closeTopPopup else null,
+          extraActions = {
+            GlassIconButton(
+              onClick = performLogoff,
               contentDescription = stringResource(R.string.action_logoff_desc),
-            )
-          }
-
-          Box {
-            IconButton(
-              onClick = { showOptionsMenu = true },
-              modifier = Modifier.testTag("workspace_more_button"),
+              modifier = Modifier.testTag("workspace_logoff_button"),
             ) {
               Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.action_more_options_desc),
+                painter = painterResource(id = R.drawable.ic_logout),
+                contentDescription = stringResource(R.string.action_logoff_desc),
+                tint = TopBarContent,
+                modifier = Modifier.size(20.dp),
               )
             }
 
-            DropdownMenu(
-              expanded = showOptionsMenu,
-              onDismissRequest = { showOptionsMenu = false },
-            ) {
-              DropdownMenuItem(
-                text = {
-                  Text(
-                    if (isDesktopMode) stringResource(R.string.menu_switch_to_mobile)
-                    else stringResource(R.string.menu_switch_to_desktop)
-                  )
-                },
-                leadingIcon = {
-                  Icon(
-                    painter =
-                      painterResource(
-                        id = if (isDesktopMode) R.drawable.ic_smartphone else R.drawable.ic_desktop
-                      ),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                  )
-                },
-                onClick = {
-                  showOptionsMenu = false
-                  isDesktopMode = !isDesktopMode
-                  webViewStack.forEach { wv ->
-                    OneStreamWebConfig.applySettings(wv, isDesktopMode)
-                  }
-                  currentWebView?.reload()
-                },
-                modifier = Modifier.testTag("mode_toggle_pill"),
+            Box {
+              GlassEllipsesButton(
+                onClick = { showOptionsMenu = true },
+                modifier = Modifier.padding(end = 4.dp).testTag("workspace_more_button"),
               )
 
-              DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_reload_workspace)) },
-                leadingIcon = {
-                  Icon(
-                    imageVector = Icons.Filled.Refresh,
-                    contentDescription = null,
-                  )
-                },
-                onClick = {
-                  showOptionsMenu = false
-                  currentWebView?.reload()
-                },
-                modifier = Modifier.testTag("refresh_button"),
-              )
-
-              if (webViewStack.size > 1) {
+              DropdownMenu(
+                expanded = showOptionsMenu,
+                onDismissRequest = { showOptionsMenu = false },
+                containerColor = glass.menuGlass,
+              ) {
                 DropdownMenuItem(
-                  text = { Text(stringResource(R.string.popup_close_tab_desc)) },
+                  text = {
+                    Column {
+                      Text(
+                        text = stringResource(R.string.menu_theme_style),
+                        fontWeight = FontWeight.Medium,
+                      )
+                      Text(
+                        text = activeTheme.displayName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                      )
+                    }
+                  },
                   leadingIcon = {
                     Icon(
-                      imageVector = Icons.Filled.Close,
+                      painter = painterResource(id = R.drawable.ic_palette),
+                      contentDescription = null,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  },
+                  onClick = {
+                    showOptionsMenu = false
+                    onOpenThemePicker()
+                  },
+                  modifier = Modifier.testTag("theme_menu_item"),
+                )
+
+                DropdownMenuItem(
+                  text = {
+                    Text(
+                      if (isDesktopMode) stringResource(R.string.menu_switch_to_mobile)
+                      else stringResource(R.string.menu_switch_to_desktop)
+                    )
+                  },
+                  leadingIcon = {
+                    Icon(
+                      painter =
+                        painterResource(
+                          id = if (isDesktopMode) R.drawable.ic_smartphone else R.drawable.ic_desktop
+                        ),
+                      contentDescription = null,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  },
+                  onClick = {
+                    showOptionsMenu = false
+                    isDesktopMode = !isDesktopMode
+                    webViewStack.forEach { wv ->
+                      OneStreamWebConfig.applySettings(wv, isDesktopMode)
+                    }
+                    currentWebView?.reload()
+                  },
+                  modifier = Modifier.testTag("mode_toggle_pill"),
+                )
+
+                DropdownMenuItem(
+                  text = { Text(stringResource(R.string.menu_reload_workspace)) },
+                  leadingIcon = {
+                    Icon(
+                      imageVector = Icons.Filled.Refresh,
                       contentDescription = null,
                     )
                   },
                   onClick = {
                     showOptionsMenu = false
-                    closeTopPopup()
+                    loadErrorMessage = null
+                    currentWebView?.reload()
                   },
-                  modifier = Modifier.testTag("close_popup_pill"),
+                  modifier = Modifier.testTag("refresh_button"),
+                )
+
+                if (webViewStack.size > 1) {
+                  DropdownMenuItem(
+                    text = { Text(stringResource(R.string.popup_close_tab_desc)) },
+                    leadingIcon = {
+                      Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = null,
+                      )
+                    },
+                    onClick = {
+                      showOptionsMenu = false
+                      closeTopPopup()
+                    },
+                    modifier = Modifier.testTag("close_popup_pill"),
+                  )
+                }
+
+                HorizontalDivider()
+
+                DropdownMenuItem(
+                  text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
+                  leadingIcon = {
+                    Icon(
+                      painter = painterResource(id = R.drawable.ic_system_update),
+                      contentDescription = null,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  },
+                  onClick = {
+                    showOptionsMenu = false
+                    onVersionClick()
+                  },
+                  modifier = Modifier.testTag("version_pill"),
                 )
               }
-
-              HorizontalDivider()
-
-              DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
-                leadingIcon = {
-                  Icon(
-                    painter = painterResource(id = R.drawable.ic_system_update),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                  )
-                },
-                onClick = {
-                  showOptionsMenu = false
-                  onVersionClick()
-                },
-                modifier = Modifier.testTag("version_pill"),
-              )
             }
-          }
-        },
-      )
-    },
-  ) { innerPadding ->
-    Box(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .background(MaterialTheme.colorScheme.background)
-          .padding(innerPadding),
-    ) {
-      Column(modifier = Modifier.fillMaxSize()) {
-        if (isPageLoading && hasCompletedInitialLoad) {
-          LinearProgressIndicator(
-            progress = { loadProgress },
-            modifier = Modifier.fillMaxWidth().height(3.dp).testTag("workspace_progress"),
-            color = ModePillBlue,
-          )
-        }
-
-        if (currentWebView != null) {
-          AndroidView(
-            modifier = Modifier.fillMaxSize().weight(1f),
-            factory = { ctx ->
-              android.widget.FrameLayout(ctx).apply {
-                layoutParams =
-                  ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                  )
-                (currentWebView.parent as? ViewGroup)?.removeView(currentWebView)
-                addView(currentWebView)
-              }
-            },
-            update = { container ->
-              val shown = if (container.childCount > 0) container.getChildAt(0) else null
-              if (shown !== currentWebView) {
-                container.removeAllViews()
-                (currentWebView.parent as? ViewGroup)?.removeView(currentWebView)
-                container.addView(currentWebView)
-              }
-            },
-          )
-        }
-      }
-
-      AnimatedVisibility(
-        visible = !hasCompletedInitialLoad,
-        exit = fadeOut(),
-        modifier = Modifier.fillMaxSize(),
+          },
+        )
+      },
+    ) { innerPadding ->
+      Box(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .padding(innerPadding),
       ) {
-        Surface(
-          modifier = Modifier.fillMaxSize(),
-          color = MaterialTheme.colorScheme.background,
-        ) {
-          Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
-            OneStreamGlassLogo(size = 68.dp, cornerRadius = 18.dp)
-            Text(
-              text = stringResource(R.string.workspace_connecting_title),
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onBackground,
-            )
+        Column(modifier = Modifier.fillMaxSize()) {
+          if (isPageLoading && hasCompletedInitialLoad) {
             LinearProgressIndicator(
-              progress = { loadProgress.coerceAtLeast(0.15f) },
-              modifier = Modifier.width(200.dp).height(4.dp),
+              progress = { loadProgress },
+              modifier = Modifier.fillMaxWidth().height(3.dp).testTag("workspace_progress"),
               color = MaterialTheme.colorScheme.primary,
             )
+          }
+
+          if (currentWebView != null) {
+            AndroidView(
+              modifier = Modifier.fillMaxWidth().weight(1f),
+              factory = { ctx ->
+                android.widget.FrameLayout(ctx).apply {
+                  layoutParams =
+                    ViewGroup.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                  (currentWebView.parent as? ViewGroup)?.removeView(currentWebView)
+                  addView(currentWebView)
+                }
+              },
+              update = { container ->
+                val shown = if (container.childCount > 0) container.getChildAt(0) else null
+                if (shown !== currentWebView) {
+                  container.removeAllViews()
+                  (currentWebView.parent as? ViewGroup)?.removeView(currentWebView)
+                  container.addView(currentWebView)
+                }
+              },
+            )
+          }
+        }
+
+        loadErrorMessage?.let { errorMsg ->
+          Box(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+              Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Icon(
+                  painter = painterResource(id = R.drawable.ic_error_outline),
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.error,
+                  modifier = Modifier.size(44.dp),
+                )
+                Text(
+                  text = stringResource(R.string.workspace_error_title),
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                  text = errorMsg,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  textAlign = TextAlign.Center,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                  Button(
+                    onClick = {
+                      loadErrorMessage = null
+                      hasCompletedInitialLoad = false
+                      currentWebView?.reload()
+                    }
+                  ) {
+                    Text(stringResource(R.string.workspace_retry_btn))
+                  }
+                  OutlinedButton(onClick = performLogoff) {
+                    Text(stringResource(R.string.btn_logoff))
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        AnimatedVisibility(
+          visible = !hasCompletedInitialLoad && loadErrorMessage == null,
+          exit = fadeOut(),
+          modifier = Modifier.fillMaxSize(),
+        ) {
+          Box(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            GlassCard(modifier = Modifier.fillMaxWidth(0.85f)) {
+              Column(
+                modifier = Modifier.fillMaxWidth().padding(28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                OneStreamGlassLogo(size = 68.dp, cornerRadius = 18.dp)
+                Text(
+                  text = stringResource(R.string.workspace_connecting_title),
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MaterialTheme.colorScheme.onBackground,
+                )
+                LinearProgressIndicator(
+                  progress = { loadProgress.coerceAtLeast(0.15f) },
+                  modifier = Modifier.width(200.dp).height(4.dp),
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
           }
         }
       }

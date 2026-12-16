@@ -3,10 +3,12 @@ package com.example
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.MimeTypeMap
+import android.webkit.ServiceWorkerController
 import android.webkit.URLUtil
 import android.webkit.WebSettings
 import android.webkit.WebStorage
@@ -38,26 +40,31 @@ object OneStreamWebConfig {
   const val DESKTOP_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-  private const val RESIZE_LISTENER_SHIM_JS = """
-    (function() {
-      try {
-        if (typeof window.resizeListener === 'undefined') {
-          window.resizeListener = function() {};
-        }
-      } catch (e) {}
-    })();
-  """
-
   @SuppressLint("SetJavaScriptEnabled")
   fun applySettings(webView: WebView, isDesktopMode: Boolean) {
     val cookieManager = CookieManager.getInstance()
     cookieManager.setAcceptCookie(true)
     cookieManager.setAcceptThirdPartyCookies(webView, true)
 
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      runCatching {
+        ServiceWorkerController.getInstance().serviceWorkerWebSettings.apply {
+          allowContentAccess = true
+          allowFileAccess = true
+          blockNetworkLoads = false
+          cacheMode = WebSettings.LOAD_DEFAULT
+        }
+      }
+    }
+
     webView.settings.apply {
       javaScriptEnabled = true
       domStorageEnabled = true
+      @Suppress("DEPRECATION")
       databaseEnabled = true
+      allowContentAccess = true
+      allowFileAccess = true
+      cacheMode = WebSettings.LOAD_DEFAULT
       javaScriptCanOpenWindowsAutomatically = true
       setSupportMultipleWindows(true)
       useWideViewPort = isDesktopMode
@@ -73,8 +80,8 @@ object OneStreamWebConfig {
     }
   }
 
-  fun injectCompatShim(webView: WebView?) {
-    webView?.evaluateJavascript(RESIZE_LISTENER_SHIM_JS, null)
+  fun flushCookies() {
+    runCatching { CookieManager.getInstance().flush() }
   }
 
   fun clearAllSessionData(webViews: List<WebView>) {
