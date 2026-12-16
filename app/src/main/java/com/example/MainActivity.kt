@@ -3,8 +3,14 @@ package com.example
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Bundle
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -72,6 +78,7 @@ fun OneStreamApp() {
   var isConnected by remember { mutableStateOf(false) }
   var isCheckingConnection by remember { mutableStateOf(false) }
   var isVpnActive by remember(context) { mutableStateOf(VpnHelper.isVpnConnected(context)) }
+  var pendingConnectAfterVpn by remember { mutableStateOf(false) }
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
@@ -106,6 +113,19 @@ fun OneStreamApp() {
               override fun onPageFinished(view: WebView?, url: String?) {
                 OneStreamWebConfig.flushCookies()
               }
+
+              override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?,
+              ) {
+                if (request?.isForMainFrame == true && preloadedWebView === view) {
+                  // Discard broken warmup WebView so Logon starts clean once VPN DNS settles
+                  preloadedWebView = null
+                  view?.stopLoading()
+                  view?.destroy()
+                }
+              }
             }
           loadUrl(normalizedUrl)
         }
@@ -138,21 +158,8 @@ fun OneStreamApp() {
     }
   }
 
-  DisposableEffect(lifecycleOwner) {
-    val observer = LifecycleEventObserver { _, event ->
-      if (event == Lifecycle.Event.ON_RESUME) {
-        isVpnActive = VpnHelper.isVpnConnected(context)
-        checkUpdates(manualTrigger = false)
-      }
-    }
-    lifecycleOwner.lifecycle.addObserver(observer)
-    onDispose {
-      lifecycleOwner.lifecycle.removeObserver(observer)
-      disposePreloadedWebView()
-    }
-  }
-
   val performServerConnect: () -> Unit = {
+    pendingConnectAfterVpn = false
     val normalized = OneStreamDefaults.normalizeServerUrl(serverInput)
     isCheckingConnection = true
     statusBanner = StatusBanner(context.getString(R.string.status_connecting), StatusKind.NEUTRAL)
@@ -186,14 +193,65 @@ fun OneStreamApp() {
     }
   }
 
+  // Real-time VPN state observer so Connect never requires a second click after Cisco connects
+  DisposableEffect(context) {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    val request =
+      NetworkRequest.Builder()
+        .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        .build()
+    val callback =
+      object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+          scope.launch {
+            isVpnActive = true
+            if (pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
+              performServerConnect()
+            }
+          }
+        }
+
+        override fun onLost(network: Network) {
+          scope.launch {
+            isVpnActive = VpnHelper.isVpnConnected(context)
+          }
+        }
+      }
+    runCatching { cm?.registerNetworkCallback(request, callback) }
+    onDispose { runCatching { cm?.unregisterNetworkCallback(callback) } }
+  }
+
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        val vpnNow = VpnHelper.isVpnConnected(context)
+        isVpnActive = vpnNow
+        if (vpnNow && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
+          performServerConnect()
+        } else if (vpnNow && statusBanner?.kind == StatusKind.ERROR) {
+          statusBanner = null
+        }
+        checkUpdates(manualTrigger = false)
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+      disposePreloadedWebView()
+    }
+  }
+
   val onConnectClick: () -> Unit = {
     isVpnActive = VpnHelper.isVpnConnected(context)
     when (val vpn = VpnHelper.checkVpnStatus(context)) {
       is VpnCheckResult.NotInstalled -> {
+        pendingConnectAfterVpn = false
         showCiscoInstallDialog = true
         statusBanner = StatusBanner(context.getString(R.string.vpn_dialog_title), StatusKind.ERROR)
       }
       is VpnCheckResult.LaunchRequired -> {
+        pendingConnectAfterVpn = true
         statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
         context.startActivity(vpn.launchIntent)
       }
@@ -202,6 +260,7 @@ fun OneStreamApp() {
   }
 
   val onDisconnectAndExit: () -> Unit = {
+    pendingConnectAfterVpn = false
     isConnected = false
     preloadedWebView?.let { wv ->
       OneStreamWebConfig.clearAllSessionData(listOf(wv))
@@ -231,6 +290,7 @@ fun OneStreamApp() {
   }
 
   val onLogoffAndExit: () -> Unit = {
+    pendingConnectAfterVpn = false
     activeWorkspaceUrl = null
     isConnected = false
     preloadedWebView?.let { wv ->
@@ -253,17 +313,21 @@ fun OneStreamApp() {
         isVpnActive = isVpnActive,
         statusBanner = statusBanner,
         snackbarHostState = snackbarHostState,
-        onServerInputChange = {
-          serverInput = it
-          if (isConnected) {
+        onServerInputChange = { updated ->
+          if (updated != serverInput) {
+            serverInput = updated
+            if (isConnected) {
+              isConnected = false
+              disposePreloadedWebView()
+            }
+          }
+        },
+        onSelectSavedServer = { chosen ->
+          if (chosen != serverInput) {
+            serverInput = chosen
             isConnected = false
             disposePreloadedWebView()
           }
-        },
-        onSelectSavedServer = {
-          serverInput = it
-          isConnected = false
-          disposePreloadedWebView()
         },
         onConnectClick = onConnectClick,
         onDisconnectClick = onDisconnectAndExit,

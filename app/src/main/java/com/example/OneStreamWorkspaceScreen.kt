@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -97,6 +98,8 @@ internal fun OneStreamWorkspaceScreen(
   var isPageLoading by remember { mutableStateOf(true) }
   var hasCompletedInitialLoad by remember(targetUrl) { mutableStateOf(false) }
   var loadErrorMessage by remember(targetUrl) { mutableStateOf<String?>(null) }
+  var autoRetryCount by remember(targetUrl) { mutableStateOf(0) }
+  var isScheduledRetryPending by remember(targetUrl) { mutableStateOf(false) }
   var showOptionsMenu by remember { mutableStateOf(false) }
   var activePrompt by remember { mutableStateOf<ActiveWebPrompt?>(null) }
   var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -133,6 +136,7 @@ internal fun OneStreamWorkspaceScreen(
         object : WebViewClient() {
           override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             if (view === webViewStack.lastOrNull()) {
+              isScheduledRetryPending = false
               isPageLoading = true
               loadProgress = 0.08f
               loadErrorMessage = null
@@ -140,7 +144,7 @@ internal fun OneStreamWorkspaceScreen(
           }
 
           override fun onPageCommitVisible(view: WebView?, url: String?) {
-            if (view === webViewStack.lastOrNull()) {
+            if (view === webViewStack.lastOrNull() && loadErrorMessage == null && !isScheduledRetryPending) {
               hasCompletedInitialLoad = true
             }
           }
@@ -148,9 +152,15 @@ internal fun OneStreamWorkspaceScreen(
           override fun onPageFinished(view: WebView?, url: String?) {
             OneStreamWebConfig.flushCookies()
             if (view === webViewStack.lastOrNull()) {
+              if (isScheduledRetryPending) {
+                return
+              }
               isPageLoading = false
               loadProgress = 1f
-              hasCompletedInitialLoad = true
+              if (loadErrorMessage == null) {
+                autoRetryCount = 0
+                hasCompletedInitialLoad = true
+              }
             }
           }
 
@@ -160,10 +170,31 @@ internal fun OneStreamWorkspaceScreen(
             error: WebResourceError?,
           ) {
             if (request?.isForMainFrame == true && view === webViewStack.lastOrNull()) {
+              val errCode = error?.errorCode ?: 0
+              val isTransientDnsOrConnect =
+                errCode == ERROR_HOST_LOOKUP ||
+                  errCode == ERROR_CONNECT ||
+                  errCode == ERROR_TIMEOUT
+              val failingUrl = request.url?.toString() ?: targetUrl
+              if (isTransientDnsOrConnect && autoRetryCount < 3) {
+                isScheduledRetryPending = true
+                autoRetryCount += 1
+                isPageLoading = true
+                hasCompletedInitialLoad = false
+                loadErrorMessage = null
+                view?.postDelayed({
+                  if (view === webViewStack.lastOrNull()) {
+                    view.loadUrl(failingUrl)
+                  }
+                }, 650L)
+                return
+              }
+              isScheduledRetryPending = false
               isPageLoading = false
               hasCompletedInitialLoad = true
-              loadErrorMessage = error?.description?.toString()?.ifBlank { null }
-                ?: context.getString(R.string.workspace_error_title)
+              loadErrorMessage =
+                error?.description?.toString()?.ifBlank { null }
+                  ?: context.getString(R.string.workspace_error_title)
             }
           }
 
@@ -205,7 +236,7 @@ internal fun OneStreamWorkspaceScreen(
       webChromeClient =
         object : WebChromeClient() {
           override fun onProgressChanged(view: WebView?, newProgress: Int) {
-            if (view === webViewStack.lastOrNull()) {
+            if (view === webViewStack.lastOrNull() && !isScheduledRetryPending && loadErrorMessage == null) {
               loadProgress = (newProgress / 100f).coerceIn(0f, 1f)
               isPageLoading = newProgress in 1..99
               if (newProgress >= 35) {
@@ -494,6 +525,8 @@ internal fun OneStreamWorkspaceScreen(
                   },
                   onClick = {
                     showOptionsMenu = false
+                    autoRetryCount = 0
+                    isScheduledRetryPending = false
                     loadErrorMessage = null
                     currentWebView?.reload()
                   },
@@ -582,46 +615,53 @@ internal fun OneStreamWorkspaceScreen(
         }
 
         loadErrorMessage?.let { errorMsg ->
-          Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            contentAlignment = Alignment.Center,
+          Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxSize(),
           ) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-              ) {
-                Icon(
-                  painter = painterResource(id = R.drawable.ic_error_outline),
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.error,
-                  modifier = Modifier.size(44.dp),
-                )
-                Text(
-                  text = stringResource(R.string.workspace_error_title),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.SemiBold,
-                  color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                  text = errorMsg,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  textAlign = TextAlign.Center,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                  Button(
-                    onClick = {
-                      loadErrorMessage = null
-                      hasCompletedInitialLoad = false
-                      currentWebView?.reload()
+            Box(
+              modifier = Modifier.fillMaxSize().padding(24.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                  modifier = Modifier.fillMaxWidth().padding(24.dp),
+                  verticalArrangement = Arrangement.spacedBy(14.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                  Icon(
+                    painter = painterResource(id = R.drawable.ic_error_outline),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(44.dp),
+                  )
+                  Text(
+                    text = stringResource(R.string.workspace_error_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                  )
+                  Text(
+                    text = errorMsg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                  )
+                  Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                      onClick = {
+                        autoRetryCount = 0
+                        isScheduledRetryPending = false
+                        loadErrorMessage = null
+                        hasCompletedInitialLoad = false
+                        currentWebView?.reload()
+                      }
+                    ) {
+                      Text(stringResource(R.string.workspace_retry_btn))
                     }
-                  ) {
-                    Text(stringResource(R.string.workspace_retry_btn))
-                  }
-                  OutlinedButton(onClick = performLogoff) {
-                    Text(stringResource(R.string.btn_logoff))
+                    OutlinedButton(onClick = performLogoff) {
+                      Text(stringResource(R.string.btn_logoff))
+                    }
                   }
                 }
               }
@@ -634,28 +674,33 @@ internal fun OneStreamWorkspaceScreen(
           exit = fadeOut(),
           modifier = Modifier.fillMaxSize(),
         ) {
-          Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            contentAlignment = Alignment.Center,
+          Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxSize(),
           ) {
-            GlassCard(modifier = Modifier.fillMaxWidth(0.85f)) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-              ) {
-                OneStreamGlassLogo(size = 68.dp, cornerRadius = 18.dp)
-                Text(
-                  text = stringResource(R.string.workspace_connecting_title),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.SemiBold,
-                  color = MaterialTheme.colorScheme.onBackground,
-                )
-                LinearProgressIndicator(
-                  progress = { loadProgress.coerceAtLeast(0.15f) },
-                  modifier = Modifier.width(200.dp).height(4.dp),
-                  color = MaterialTheme.colorScheme.primary,
-                )
+            Box(
+              modifier = Modifier.fillMaxSize().padding(24.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              GlassCard(modifier = Modifier.fillMaxWidth(0.85f)) {
+                Column(
+                  modifier = Modifier.fillMaxWidth().padding(28.dp),
+                  verticalArrangement = Arrangement.spacedBy(16.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                  OneStreamGlassLogo(size = 68.dp, cornerRadius = 18.dp)
+                  Text(
+                    text = stringResource(R.string.workspace_connecting_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                  )
+                  LinearProgressIndicator(
+                    progress = { loadProgress.coerceAtLeast(0.15f) },
+                    modifier = Modifier.width(200.dp).height(4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                }
               }
             }
           }

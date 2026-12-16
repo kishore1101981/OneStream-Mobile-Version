@@ -198,6 +198,7 @@ suspend fun checkServerReachability(targetUrl: String): ReachabilityResult =
         }
       val code = connection.responseCode
       if (code in 200..499) {
+        runCatching { java.net.InetAddress.getByName("login.microsoftonline.com") }
         ReachabilityResult.Success(targetUrl, code)
       } else {
         ReachabilityResult.Failure("HTTP $code")

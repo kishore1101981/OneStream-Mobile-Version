@@ -406,6 +406,9 @@ internal fun LogonScreen(
                   colors =
                     ButtonDefaults.buttonColors(
                       containerColor = MaterialTheme.colorScheme.primary,
+                      contentColor = Color.White,
+                      disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                      disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                     ),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                   modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logon_button"),
