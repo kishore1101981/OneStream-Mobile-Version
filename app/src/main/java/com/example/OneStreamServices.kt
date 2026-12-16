@@ -19,7 +19,7 @@ object OneStreamDefaults {
   const val DEFAULT_SERVER_URL = "https://boydcorp.onestreamcloud.com"
   const val CISCO_PACKAGE_NAME = "com.cisco.anyconnect.vpn.android.avf"
   const val GITHUB_LATEST_RELEASE_URL =
-    "https://api.github.com/repos/kishore1101981/OneStreamMobile/releases/latest"
+    "https://api.github.com/repos/kishore1101981/OneStream-Mobile-Version/releases/latest"
   private const val PREFS_NAME = "onestream_mobile_prefs"
   private const val KEY_SAVED_SERVERS = "saved_servers"
   private const val KEY_LAST_SERVER = "last_server"
