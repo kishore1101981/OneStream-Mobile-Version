@@ -263,7 +263,7 @@ internal fun LogonScreen(
                       focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
                       unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.22f),
                       focusedBorderColor = MaterialTheme.colorScheme.primary,
-                      unfocusedBorderColor = glass.glassBorderTop.copy(alpha = 0.65f),
+                      unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                     ),
                   trailingIcon = {
                     IconButton(
@@ -359,7 +359,7 @@ internal fun LogonScreen(
                   onClick = onDisconnectClick,
                   enabled = (isConnected || isVpnActive) && !isCheckingConnection,
                   shape = buttonShape,
-                  border = BorderStroke(1.dp, glass.glassBorderTop.copy(alpha = 0.5f)),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                   modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("disconnect_button"),
                 ) {
@@ -398,7 +398,7 @@ internal fun LogonScreen(
                   onClick = onLogoffClick,
                   enabled = !isCheckingConnection,
                   shape = buttonShape,
-                  border = BorderStroke(1.dp, glass.glassBorderTop.copy(alpha = 0.5f)),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                   modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logoff_button"),
                 ) {
@@ -471,7 +471,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.53",
+      installedVersion = "1.0.54",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,

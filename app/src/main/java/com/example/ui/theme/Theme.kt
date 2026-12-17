@@ -30,68 +30,74 @@ data class GlassThemeTokens(
   val buttonCornerRadius: Dp,
 )
 
+// OneStream classic light theme: crisp light workspace panels + #2D3033 charcoal header + frosted glass depth
 private val LightGlassTokens =
   GlassThemeTokens(
-    backdropStart = Color(0xFFDCEBFF),
-    backdropMid = Color(0xFFEEF5FF),
-    backdropEnd = Color(0xFFE2ECFC),
-    backdropGlowPrimary = Color(0xFF007AFF).copy(alpha = 0.16f),
-    backdropGlowSecondary = Color(0xFF38BDF8).copy(alpha = 0.18f),
-    glassSurfaceTop = Color.White.copy(alpha = 0.78f),
-    glassSurfaceBottom = Color.White.copy(alpha = 0.56f),
-    glassPillFill = Color.White.copy(alpha = 0.68f),
-    glassBorderTop = Color.White.copy(alpha = 0.95f),
-    glassBorderBottom = Color(0xFF93C5FD).copy(alpha = 0.45f),
-    topBarGlass = Color(0xFF14213D).copy(alpha = 0.84f),
-    menuGlass = Color(0xFFF8FBFF).copy(alpha = 0.96f),
-    cardCornerRadius = 24.dp,
-    buttonCornerRadius = 14.dp,
+    backdropStart = Color(0xFFF3F4F6),
+    backdropMid = Color(0xFFFFFFFF),
+    backdropEnd = Color(0xFFEBEEF2),
+    backdropGlowPrimary = Color(0xFF005596).copy(alpha = 0.06f),
+    backdropGlowSecondary = Color(0xFFD69E2E).copy(alpha = 0.06f),
+    glassSurfaceTop = Color.White.copy(alpha = 0.90f),
+    glassSurfaceBottom = Color(0xFFF8F9FA).copy(alpha = 0.80f),
+    glassPillFill = Color.White.copy(alpha = 0.16f),
+    glassBorderTop = Color.White,
+    glassBorderBottom = Color(0xFFD1D5DB).copy(alpha = 0.85f),
+    topBarGlass = Color(0xFF2D3033).copy(alpha = 0.92f),
+    menuGlass = Color(0xFFFCFCFD).copy(alpha = 0.97f),
+    cardCornerRadius = 20.dp,
+    buttonCornerRadius = 12.dp,
   )
 
+// OneStream dark charcoal theme: #2D3033 charcoal header + neutral graphite backdrop + frosted glass cards
 private val DarkGlassTokens =
   GlassThemeTokens(
-    backdropStart = Color(0xFF070D1F),
-    backdropMid = Color(0xFF0D1B38),
-    backdropEnd = Color(0xFF111A2E),
-    backdropGlowPrimary = Color(0xFF0A84FF).copy(alpha = 0.28f),
-    backdropGlowSecondary = Color(0xFF38BDF8).copy(alpha = 0.18f),
-    glassSurfaceTop = Color.White.copy(alpha = 0.15f),
-    glassSurfaceBottom = Color.White.copy(alpha = 0.06f),
+    backdropStart = Color(0xFF17191B),
+    backdropMid = Color(0xFF222528),
+    backdropEnd = Color(0xFF1A1C1E),
+    backdropGlowPrimary = Color(0xFFD69E2E).copy(alpha = 0.08f),
+    backdropGlowSecondary = Color(0xFF9CA3AF).copy(alpha = 0.08f),
+    glassSurfaceTop = Color.White.copy(alpha = 0.10f),
+    glassSurfaceBottom = Color.White.copy(alpha = 0.04f),
     glassPillFill = Color.White.copy(alpha = 0.14f),
-    glassBorderTop = Color.White.copy(alpha = 0.42f),
-    glassBorderBottom = Color.White.copy(alpha = 0.10f),
-    topBarGlass = Color(0xFF0E172A).copy(alpha = 0.72f),
-    menuGlass = Color(0xFF131F38).copy(alpha = 0.94f),
-    cardCornerRadius = 24.dp,
-    buttonCornerRadius = 14.dp,
+    glassBorderTop = Color.White.copy(alpha = 0.30f),
+    glassBorderBottom = Color.White.copy(alpha = 0.09f),
+    topBarGlass = Color(0xFF2D3033).copy(alpha = 0.90f),
+    menuGlass = Color(0xFF26292C).copy(alpha = 0.96f),
+    cardCornerRadius = 20.dp,
+    buttonCornerRadius = 12.dp,
   )
 
 val LocalGlassTokens = staticCompositionLocalOf { DarkGlassTokens }
 
 private val LightColorScheme =
   lightColorScheme(
-    primary = Color(0xFF007AFF),
+    primary = OneStreamLightPrimary,
     onPrimary = Color.White,
-    background = Color(0xFFEAF2FF),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFF6FAFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color.White.copy(alpha = 0.68f),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFF94A3B8),
+    secondary = Color(0xFF2D3033),
+    onSecondary = Color.White,
+    background = Color(0xFFF3F4F6),
+    onBackground = Color(0xFF1E2022),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1E2022),
+    surfaceVariant = OneStreamLightSurfaceVariant,
+    onSurfaceVariant = Color(0xFF4B5563),
+    outline = SubtleBorderLight,
   )
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = Color(0xFF3898FF),
+    primary = Color(0xFF1967A8),
     onPrimary = Color.White,
-    background = Color(0xFF070D1F),
-    onBackground = Color(0xFFF8FAFC),
-    surface = Color(0xFF0F172A),
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF172542).copy(alpha = 0.72f),
-    onSurfaceVariant = Color(0xFFCBD5E1),
-    outline = Color(0xFF475569),
+    secondary = Color(0xFFD69E2E),
+    onSecondary = Color(0xFF1C1917),
+    background = Color(0xFF17191B),
+    onBackground = Color(0xFFF5F6F7),
+    surface = Color(0xFF222528),
+    onSurface = Color(0xFFF5F6F7),
+    surfaceVariant = Color(0xFF2D3033),
+    onSurfaceVariant = Color(0xFFD1D5DB),
+    outline = Color(0xFF4B5563),
   )
 
 @Composable
