@@ -1,0 +1,46 @@
+name: OneStream
+options:
+  bundleIdPrefix: com.boydcorp.onestream
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.4"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0.54"
+    CURRENT_PROJECT_VERSION: "54"
+    PRODUCT_NAME: OneStream
+    DEVELOPMENT_TEAM: ""
+targets:
+  OneStream:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: OneStream
+    info:
+      path: OneStream/Info.plist
+      properties:
+        CFBundleDisplayName: OneStream
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationQueriesSchemes:
+          - anyconnect
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+        UILaunchScreen:
+          UIColorName: ""
+          UIImageName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.boydcorp.onestream.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

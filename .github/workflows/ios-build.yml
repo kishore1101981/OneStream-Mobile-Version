@@ -1,0 +1,44 @@
+name: iOS CI (Manual)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build Unsigned iOS Archive
+        working-directory: ios
+        run: |
+          xcodebuild clean archive \
+            -project OneStream.xcodeproj \
+            -scheme OneStream \
+            -configuration Release \
+            -archivePath build/OneStream.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package Unsigned IPA
+        working-directory: ios
+        run: |
+          mkdir -p build/Payload
+          cp -R build/OneStream.xcarchive/Products/Applications/OneStream.app build/Payload/
+          cd build && zip -r OneStream-unsigned.ipa Payload
+
+      - name: Upload Unsigned iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: OneStream-unsigned-ipa
+          path: ios/build/OneStream-unsigned.ipa
