@@ -8,7 +8,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Bundle
-import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -19,7 +18,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,10 +91,6 @@ fun OneStreamApp(
   var downloadedBytes by remember { mutableLongStateOf(0L) }
   var totalUpdateBytes by remember { mutableLongStateOf(-1L) }
   var updateDownloadError by remember { mutableStateOf<String?>(null) }
-
-  LaunchedEffect(Unit) {
-    runCatching { CookieManager.getInstance() }
-  }
 
   fun disposePreloadedWebView() {
     preloadedWebView?.let { wv ->
