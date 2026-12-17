@@ -8,6 +8,10 @@
     <queries>
         <package android:name="com.cisco.anyconnect.vpn.android.avf" />
         <package android:name="com.android.vending" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="anyconnect" />
+        </intent>
     </queries>
 
     <application

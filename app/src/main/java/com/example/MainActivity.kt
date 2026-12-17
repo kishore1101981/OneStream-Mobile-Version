@@ -31,16 +31,27 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.OneStreamTheme
-import com.example.ui.theme.OneStreamThemeStyle
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+  private var hasDisconnectedOnExit = false
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      OneStreamApp()
+      OneStreamApp(
+        onMarkExitHandled = { hasDisconnectedOnExit = true },
+      )
     }
+  }
+
+  override fun onDestroy() {
+    if (isFinishing && !isChangingConfigurations && !hasDisconnectedOnExit) {
+      hasDisconnectedOnExit = true
+      VpnHelper.disconnectVpn(this)
+    }
+    super.onDestroy()
   }
 }
 
@@ -57,20 +68,13 @@ private fun exitAppCleanly(context: Context) {
 }
 
 @Composable
-fun OneStreamApp() {
+fun OneStreamApp(
+  onMarkExitHandled: () -> Unit = {},
+) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
-
-  var activeTheme by remember(context) {
-    val savedName = OneStreamDefaults.getSavedThemeStyleName(context)
-    val initial =
-      OneStreamThemeStyle.entries.firstOrNull { it.name == savedName }
-        ?: OneStreamThemeStyle.IOS_LIQUID_GLASS
-    mutableStateOf(initial)
-  }
-  var showThemeDialog by remember { mutableStateOf(false) }
 
   val installedVersion = remember(context) { OneStreamDefaults.getAppVersionName(context) }
   var serverInput by remember { mutableStateOf(OneStreamDefaults.getLastServer(context)) }
@@ -259,13 +263,16 @@ fun OneStreamApp() {
     }
   }
 
-  val onDisconnectAndExit: () -> Unit = {
+  val disconnectVpnAndExit: () -> Unit = {
     pendingConnectAfterVpn = false
+    activeWorkspaceUrl = null
     isConnected = false
     preloadedWebView?.let { wv ->
       OneStreamWebConfig.clearAllSessionData(listOf(wv))
     }
     disposePreloadedWebView()
+    onMarkExitHandled()
+    VpnHelper.disconnectVpn(context)
     exitAppCleanly(context)
   }
 
@@ -289,23 +296,11 @@ fun OneStreamApp() {
     }
   }
 
-  val onLogoffAndExit: () -> Unit = {
-    pendingConnectAfterVpn = false
-    activeWorkspaceUrl = null
-    isConnected = false
-    preloadedWebView?.let { wv ->
-      OneStreamWebConfig.clearAllSessionData(listOf(wv))
-    }
-    disposePreloadedWebView()
-    exitAppCleanly(context)
-  }
-
-  OneStreamTheme(themeStyle = activeTheme) {
+  OneStreamTheme {
     val workspaceUrl = activeWorkspaceUrl
     if (workspaceUrl == null) {
       LogonScreen(
         installedVersion = installedVersion,
-        activeTheme = activeTheme,
         serverInput = serverInput,
         savedServers = savedServers,
         isConnected = isConnected,
@@ -330,34 +325,20 @@ fun OneStreamApp() {
           }
         },
         onConnectClick = onConnectClick,
-        onDisconnectClick = onDisconnectAndExit,
+        onDisconnectClick = disconnectVpnAndExit,
         onLogonClick = onLogonClick,
-        onLogoffClick = onLogoffAndExit,
+        onLogoffClick = disconnectVpnAndExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
-        onOpenThemePicker = { showThemeDialog = true },
       )
     } else {
       OneStreamWorkspaceScreen(
         targetUrl = workspaceUrl,
         installedVersion = installedVersion,
-        activeTheme = activeTheme,
         preloadedWebView = preloadedWebView,
         onConsumePreloadedWebView = { preloadedWebView = null },
         snackbarHostState = snackbarHostState,
         onVersionClick = { checkUpdates(manualTrigger = true) },
-        onOpenThemePicker = { showThemeDialog = true },
-        onLogoff = onLogoffAndExit,
-      )
-    }
-
-    if (showThemeDialog) {
-      ThemePickerDialog(
-        activeTheme = activeTheme,
-        onSelectTheme = { chosen ->
-          activeTheme = chosen
-          OneStreamDefaults.saveThemeStyleName(context, chosen.name)
-        },
-        onDismiss = { showThemeDialog = false },
+        onLogoff = disconnectVpnAndExit,
       )
     }
 

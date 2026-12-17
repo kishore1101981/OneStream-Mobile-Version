@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -70,7 +71,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassTokens
 import com.example.ui.theme.OneStreamTheme
-import com.example.ui.theme.OneStreamThemeStyle
 import com.example.ui.theme.StatusGreenDark
 import com.example.ui.theme.StatusGreenLight
 import com.example.ui.theme.StatusRedDark
@@ -90,7 +90,6 @@ internal data class StatusBanner(
 @Composable
 internal fun LogonScreen(
   installedVersion: String,
-  activeTheme: OneStreamThemeStyle,
   serverInput: String,
   savedServers: List<String>,
   isConnected: Boolean,
@@ -105,8 +104,9 @@ internal fun LogonScreen(
   onLogonClick: () -> Unit,
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
-  onOpenThemePicker: () -> Unit,
 ) {
+  BackHandler(onBack = onLogoffClick)
+
   var showSavedServersMenu by remember { mutableStateOf(false) }
   var showMoreMenu by remember { mutableStateOf(false) }
   val isDark = isSystemInDarkTheme()
@@ -135,34 +135,6 @@ internal fun LogonScreen(
                 onDismissRequest = { showMoreMenu = false },
                 containerColor = glass.menuGlass,
               ) {
-                DropdownMenuItem(
-                  text = {
-                    Column {
-                      Text(
-                        text = stringResource(R.string.menu_theme_style),
-                        fontWeight = FontWeight.Medium,
-                      )
-                      Text(
-                        text = activeTheme.displayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                      )
-                    }
-                  },
-                  leadingIcon = {
-                    Icon(
-                      painter = painterResource(id = R.drawable.ic_palette),
-                      contentDescription = null,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  },
-                  onClick = {
-                    showMoreMenu = false
-                    onOpenThemePicker()
-                  },
-                  modifier = Modifier.testTag("theme_menu_item"),
-                )
-                HorizontalDivider()
                 DropdownMenuItem(
                   text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
                   leadingIcon = {
@@ -385,7 +357,7 @@ internal fun LogonScreen(
 
                 OutlinedButton(
                   onClick = onDisconnectClick,
-                  enabled = isConnected && !isCheckingConnection,
+                  enabled = (isConnected || isVpnActive) && !isCheckingConnection,
                   shape = buttonShape,
                   border = BorderStroke(1.dp, glass.glassBorderTop.copy(alpha = 0.5f)),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
@@ -499,8 +471,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.49",
-      activeTheme = OneStreamThemeStyle.IOS_LIQUID_GLASS,
+      installedVersion = "1.0.53",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -515,7 +486,6 @@ private fun LogonScreenPreview() {
       onLogonClick = {},
       onLogoffClick = {},
       onVersionClick = {},
-      onOpenThemePicker = {},
     )
   }
 }

@@ -5,37 +5,24 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -57,9 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalGlassTokens
-import com.example.ui.theme.OneStreamThemeStyle
 import com.example.ui.theme.TopBarContent
-import com.example.ui.theme.glassTokensForPreview
 
 @Composable
 internal fun AppAmbientBackdrop(
@@ -366,135 +351,4 @@ internal fun OneStreamTopBar(
       color = Color.White.copy(alpha = 0.16f),
     )
   }
-}
-
-@Composable
-internal fun ThemePickerDialog(
-  activeTheme: OneStreamThemeStyle,
-  onSelectTheme: (OneStreamThemeStyle) -> Unit,
-  onDismiss: () -> Unit,
-) {
-  val isDark = isSystemInDarkTheme()
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-    title = {
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-          text = stringResource(R.string.theme_dialog_title),
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.Bold,
-        )
-        Text(
-          text = stringResource(R.string.theme_dialog_subtitle),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    },
-    text = {
-      LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        items(OneStreamThemeStyle.entries) { style ->
-          val isSelected = style == activeTheme
-          val (scheme, tokens) = glassTokensForPreview(style, isDark)
-          Surface(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { onSelectTheme(style) }
-                .testTag("theme_item_${style.name.lowercase()}"),
-            shape = RoundedCornerShape(14.dp),
-            color =
-              if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-            border =
-              BorderStroke(
-                width = if (isSelected) 1.5.dp else 0.75.dp,
-                color =
-                  if (isSelected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-              ),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              // Mini translucent theme swatch
-              Box(
-                modifier =
-                  Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                      Brush.linearGradient(
-                        listOf(tokens.backdropStart, tokens.backdropMid, tokens.backdropEnd)
-                      )
-                    )
-                    .border(1.dp, tokens.glassBorderTop, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center,
-              ) {
-                Box(
-                  modifier =
-                    Modifier
-                      .size(22.dp)
-                      .clip(RoundedCornerShape(6.dp))
-                      .background(tokens.glassSurfaceTop)
-                      .border(0.75.dp, tokens.glassBorderTop, RoundedCornerShape(6.dp)),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Box(
-                    modifier =
-                      Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(scheme.primary)
-                  )
-                }
-              }
-
-              Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-              ) {
-                Text(
-                  text = style.displayName,
-                  style = MaterialTheme.typography.bodyMedium,
-                  fontWeight = FontWeight.SemiBold,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                  text = style.subtitle,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-
-              if (isSelected) {
-                Icon(
-                  imageVector = Icons.Filled.Check,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(20.dp),
-                )
-              } else {
-                Spacer(modifier = Modifier.width(20.dp))
-              }
-            }
-          }
-        }
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = onDismiss) {
-        Text(stringResource(R.string.theme_dialog_done))
-      }
-    },
-  )
 }
