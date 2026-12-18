@@ -13,10 +13,11 @@ struct StatusBanner: Equatable {
 
 struct LogonView: View {
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.oneStreamThemeStyle) private var themeStyle
   @ObservedObject var viewModel: OneStreamViewModel
 
   var body: some View {
-    let primaryColor = colorScheme == .dark ? OneStreamColors.darkCorporateBlue : OneStreamColors.corporateBlue
+    let primaryColor = themeStyle.palette(for: colorScheme).primary
     let vpnColor = viewModel.isVpnConnected
       ? (colorScheme == .dark ? OneStreamColors.statusGreenDark : OneStreamColors.statusGreenLight)
       : (colorScheme == .dark ? OneStreamColors.statusRedDark : OneStreamColors.statusRedLight)
@@ -26,6 +27,12 @@ struct LogonView: View {
         HStack(spacing: 6) {
           GlassPill(text: "v\(OneStreamDefaults.appVersionName)")
           Menu {
+            Button {
+              viewModel.showThemePicker = true
+            } label: {
+              Label("Theme Style (\(themeStyle.displayName))", systemImage: "paintpalette")
+            }
+            Divider()
             Text("Version v\(OneStreamDefaults.appVersionName)")
           } label: {
             Image(systemName: "ellipsis")

@@ -5,7 +5,10 @@ private let desktopUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
 struct WorkspaceScreen: View {
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.oneStreamThemeStyle) private var themeStyle
   let targetURL: String
+  let onOpenThemePicker: () -> Void
   let onLogoff: () -> Void
 
   @State private var isDesktopMode = false
@@ -33,6 +36,10 @@ struct WorkspaceScreen: View {
           )
 
           Menu {
+            Button(action: onOpenThemePicker) {
+              Label("Theme Style (\(themeStyle.displayName))", systemImage: "paintpalette")
+            }
+
             Button {
               isDesktopMode.toggle()
               reloadTrigger = UUID()
@@ -80,7 +87,7 @@ struct WorkspaceScreen: View {
         VStack(spacing: 0) {
           if isPageLoading && hasCompletedInitialLoad {
             ProgressView(value: loadProgress)
-              .tint(OneStreamColors.corporateBlue)
+              .tint(themeStyle.palette(for: colorScheme).primary)
           }
 
           OneStreamWKWebViewContainer(
@@ -118,7 +125,7 @@ struct WorkspaceScreen: View {
                   reloadTrigger = UUID()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(OneStreamColors.corporateBlue)
+                .tint(themeStyle.palette(for: colorScheme).primary)
 
                 Button("Logoff", action: performLogoff)
                   .buttonStyle(.bordered)
@@ -136,7 +143,7 @@ struct WorkspaceScreen: View {
                 .font(.headline)
               ProgressView(value: max(loadProgress, 0.15))
                 .frame(width: 200)
-                .tint(OneStreamColors.corporateBlue)
+                .tint(themeStyle.palette(for: colorScheme).primary)
             }
             .padding(28)
           }

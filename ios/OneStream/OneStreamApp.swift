@@ -11,6 +11,10 @@ final class OneStreamViewModel: ObservableObject {
   @Published var activeWorkspaceURL: String? = nil
   @Published var statusBanner: StatusBanner? = nil
   @Published var showCiscoInstallAlert: Bool = false
+  @Published var showThemePicker: Bool = false
+  @Published var activeTheme: OneStreamThemeStyle =
+    OneStreamDefaults.getSavedThemeStyle().flatMap(OneStreamThemeStyle.init(rawValue:))
+      ?? .iosLiquidGlass
 
   private var pendingConnectAfterVPN = false
   private let vpnMonitor = VpnMonitor()
@@ -37,6 +41,11 @@ final class OneStreamViewModel: ObservableObject {
     } else if isVpnConnected && statusBanner?.kind == .error {
       statusBanner = nil
     }
+  }
+
+  func setTheme(_ theme: OneStreamThemeStyle) {
+    activeTheme = theme
+    OneStreamDefaults.saveThemeStyle(theme.rawValue)
   }
 
   func onServerAddressEdited() {
@@ -128,11 +137,19 @@ struct OneStreamApp: App {
     WindowGroup {
       AppAmbientBackdrop {
         if let workspaceURL = viewModel.activeWorkspaceURL {
-          WorkspaceScreen(targetURL: workspaceURL) {
-            viewModel.handleDisconnectOrLogoffTap()
-          }
+          WorkspaceScreen(
+            targetURL: workspaceURL,
+            onOpenThemePicker: { viewModel.showThemePicker = true },
+            onLogoff: { viewModel.handleDisconnectOrLogoffTap() }
+          )
         } else {
           LogonView(viewModel: viewModel)
+        }
+      }
+      .environment(\.oneStreamThemeStyle, viewModel.activeTheme)
+      .sheet(isPresented: $viewModel.showThemePicker) {
+        ThemePickerSheet(activeTheme: viewModel.activeTheme) { chosen in
+          viewModel.setTheme(chosen)
         }
       }
       .onChange(of: scenePhase) { newPhase in

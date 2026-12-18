@@ -16,9 +16,10 @@ enum OneStreamDefaults {
 
   private static let savedServersKey = "onestream_saved_servers"
   private static let lastServerKey = "onestream_last_server"
+  private static let themeStyleKey = "onestream_theme_style"
 
   static var appVersionName: String {
-    (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.54"
+    (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.55"
   }
 
   static func normalizeServerURL(_ rawInput: String) -> String {
@@ -61,6 +62,14 @@ enum OneStreamDefaults {
     }
     UserDefaults.standard.set(Array(existing).sorted(), forKey: savedServersKey)
     UserDefaults.standard.set(clean.isEmpty ? defaultServerURL : clean, forKey: lastServerKey)
+  }
+
+  static func getSavedThemeStyle() -> String? {
+    UserDefaults.standard.string(forKey: themeStyleKey)
+  }
+
+  static func saveThemeStyle(_ rawValue: String) {
+    UserDefaults.standard.set(rawValue, forKey: themeStyleKey)
   }
 }
 

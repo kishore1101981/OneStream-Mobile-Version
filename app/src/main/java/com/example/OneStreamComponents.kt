@@ -71,6 +71,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassTokens
 import com.example.ui.theme.OneStreamTheme
+import com.example.ui.theme.OneStreamThemeStyle
 import com.example.ui.theme.StatusGreenDark
 import com.example.ui.theme.StatusGreenLight
 import com.example.ui.theme.StatusRedDark
@@ -90,6 +91,7 @@ internal data class StatusBanner(
 @Composable
 internal fun LogonScreen(
   installedVersion: String,
+  activeTheme: OneStreamThemeStyle,
   serverInput: String,
   savedServers: List<String>,
   isConnected: Boolean,
@@ -104,6 +106,7 @@ internal fun LogonScreen(
   onLogonClick: () -> Unit,
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
+  onOpenThemePicker: () -> Unit,
 ) {
   BackHandler(onBack = onLogoffClick)
 
@@ -135,6 +138,34 @@ internal fun LogonScreen(
                 onDismissRequest = { showMoreMenu = false },
                 containerColor = glass.menuGlass,
               ) {
+                DropdownMenuItem(
+                  text = {
+                    Column {
+                      Text(
+                        text = stringResource(R.string.menu_theme_style),
+                        fontWeight = FontWeight.Medium,
+                      )
+                      Text(
+                        text = activeTheme.displayName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                      )
+                    }
+                  },
+                  leadingIcon = {
+                    Icon(
+                      painter = painterResource(id = R.drawable.ic_theme_palette),
+                      contentDescription = null,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  },
+                  onClick = {
+                    showMoreMenu = false
+                    onOpenThemePicker()
+                  },
+                  modifier = Modifier.testTag("theme_menu_item"),
+                )
+                HorizontalDivider()
                 DropdownMenuItem(
                   text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
                   leadingIcon = {
@@ -471,7 +502,8 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.54",
+      installedVersion = "1.0.55",
+      activeTheme = OneStreamThemeStyle.IOS_LIQUID_GLASS,
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -486,6 +518,7 @@ private fun LogonScreenPreview() {
       onLogonClick = {},
       onLogoffClick = {},
       onVersionClick = {},
+      onOpenThemePicker = {},
     )
   }
 }

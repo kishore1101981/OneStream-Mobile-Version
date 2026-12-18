@@ -29,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.OneStreamTheme
+import com.example.ui.theme.OneStreamThemeStyle
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -73,6 +74,15 @@ fun OneStreamApp(
   val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
+
+  var activeTheme by remember(context) {
+    val savedName = OneStreamDefaults.getSavedThemeStyleName(context)
+    val initial =
+      OneStreamThemeStyle.entries.firstOrNull { it.name == savedName }
+        ?: OneStreamThemeStyle.IOS_LIQUID_GLASS
+    mutableStateOf(initial)
+  }
+  var showThemeDialog by remember { mutableStateOf(false) }
 
   val installedVersion = remember(context) { OneStreamDefaults.getAppVersionName(context) }
   var serverInput by remember { mutableStateOf(OneStreamDefaults.getLastServer(context)) }
@@ -290,11 +300,12 @@ fun OneStreamApp(
     }
   }
 
-  OneStreamTheme {
+  OneStreamTheme(themeStyle = activeTheme) {
     val workspaceUrl = activeWorkspaceUrl
     if (workspaceUrl == null) {
       LogonScreen(
         installedVersion = installedVersion,
+        activeTheme = activeTheme,
         serverInput = serverInput,
         savedServers = savedServers,
         isConnected = isConnected,
@@ -323,16 +334,30 @@ fun OneStreamApp(
         onLogonClick = onLogonClick,
         onLogoffClick = disconnectVpnAndExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
+        onOpenThemePicker = { showThemeDialog = true },
       )
     } else {
       OneStreamWorkspaceScreen(
         targetUrl = workspaceUrl,
         installedVersion = installedVersion,
+        activeTheme = activeTheme,
         preloadedWebView = preloadedWebView,
         onConsumePreloadedWebView = { preloadedWebView = null },
         snackbarHostState = snackbarHostState,
         onVersionClick = { checkUpdates(manualTrigger = true) },
+        onOpenThemePicker = { showThemeDialog = true },
         onLogoff = disconnectVpnAndExit,
+      )
+    }
+
+    if (showThemeDialog) {
+      ThemePickerDialog(
+        activeTheme = activeTheme,
+        onSelectTheme = { chosen ->
+          activeTheme = chosen
+          OneStreamDefaults.saveThemeStyleName(context, chosen.name)
+        },
+        onDismiss = { showThemeDialog = false },
       )
     }
 
