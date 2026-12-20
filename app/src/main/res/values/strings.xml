@@ -60,12 +60,16 @@
     <string name="update_screen_eyebrow">SYSTEM UPGRADE</string>
     <string name="update_screen_title_available">Update ready</string>
     <string name="update_screen_title_downloading">Upgrading OneStream…</string>
+    <string name="update_screen_title_complete">Download complete</string>
     <string name="update_screen_title_error">Update interrupted</string>
     <string name="update_screen_subtitle_available">A newer version is ready to install over your current app with your saved settings intact.</string>
     <string name="update_screen_subtitle_downloading">Downloading the latest package securely. Please keep OneStream open while we prepare the installer.</string>
+    <string name="update_screen_subtitle_complete">Your update is ready. Choose your Android Package Installer to finish upgrading OneStream.</string>
     <string name="update_screen_subtitle_error">We could not finish downloading the package. You can retry or download it in your browser.</string>
     <string name="update_whats_new_header">What\'s new</string>
     <string name="update_whats_new_fallback">Performance improvements, stability enhancements, and the latest OneStream Mobile fixes.</string>
+    <string name="update_ready_card_title">Ready to install</string>
+    <string name="update_ready_card_body">Tap below to choose your Android Package Installer and install this update over your current app.</string>
     <string name="update_size_mb">%.1f MB</string>
     <string name="update_step_ready">Ready</string>
     <string name="update_step_download">Download</string>
@@ -73,6 +77,9 @@
     <string name="update_cta_now">Update now</string>
     <string name="update_cta_retry">Retry update</string>
     <string name="update_cta_downloading">Downloading…</string>
+    <string name="update_cta_choose_installer">Choose Installer &amp; Install</string>
+    <string name="update_installer_chooser_title">Install OneStream update with</string>
+    <string name="update_installer_launch_failed">Unable to open package installer: %1$s</string>
     <string name="update_cta_not_now">Not now</string>
     <string name="update_cta_browser">Download in browser</string>
     <string name="update_published_label">Released %1$s</string>

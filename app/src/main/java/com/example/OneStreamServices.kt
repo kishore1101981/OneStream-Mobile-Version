@@ -457,7 +457,11 @@ object GitHubUpdater {
     context.startActivity(intent)
   }
 
-  fun launchApkInstaller(context: Context, apkFile: File) {
+  fun launchApkInstaller(
+    context: Context,
+    apkFile: File,
+    chooserTitle: String? = null,
+  ) {
     val contentUri =
       FileProvider.getUriForFile(
         context,
@@ -469,6 +473,14 @@ object GitHubUpdater {
         setDataAndType(contentUri, "application/vnd.android.package-archive")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
       }
-    context.startActivity(installIntent)
+    val targetIntent =
+      if (!chooserTitle.isNullOrBlank()) {
+        Intent.createChooser(installIntent, chooserTitle).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+      } else {
+        installIntent
+      }
+    context.startActivity(targetIntent)
   }
 }

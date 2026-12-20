@@ -11,8 +11,8 @@ android {
     applicationId = "com.aistudio.onestream.kmxqvp"
     minSdk = 26
     targetSdk = 35
-    versionCode = 56
-    versionName = "1.0.56"
+    versionCode = 57
+    versionName = "1.0.57"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

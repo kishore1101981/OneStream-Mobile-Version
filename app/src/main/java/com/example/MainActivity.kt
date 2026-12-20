@@ -35,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.OneStreamTheme
+import java.io.File
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -93,6 +94,7 @@ fun OneStreamApp(
   var showCiscoInstallDialog by remember { mutableStateOf(false) }
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
+  var downloadedApkFile by remember { mutableStateOf<File?>(null) }
   var isDownloadingUpdate by remember { mutableStateOf(false) }
   var downloadedBytes by remember { mutableLongStateOf(0L) }
   var totalUpdateBytes by remember { mutableLongStateOf(-1L) }
@@ -142,6 +144,9 @@ fun OneStreamApp(
       when (val result = GitHubUpdater.checkLatestRelease(installedVersion)) {
         is UpdateCheckOutcome.UpdateAvailable -> {
           updateDownloadError = null
+          if (availableUpdate?.tagName != result.info.tagName) {
+            downloadedApkFile = null
+          }
           availableUpdate = result.info
         }
         is UpdateCheckOutcome.UpToDate -> {
@@ -362,11 +367,13 @@ fun OneStreamApp(
           installedVersion = installedVersion,
           update = update,
           isDownloadingUpdate = isDownloadingUpdate,
+          isDownloadComplete = downloadedApkFile != null,
           downloadedBytes = downloadedBytes,
           totalUpdateBytes = totalUpdateBytes,
           updateDownloadError = updateDownloadError,
           onDownloadClick = {
             isDownloadingUpdate = true
+            downloadedApkFile = null
             downloadedBytes = 0L
             totalUpdateBytes = update.apkSizeBytes
             updateDownloadError = null
@@ -379,19 +386,42 @@ fun OneStreamApp(
               isDownloadingUpdate = false
               downloadResult
                 .onSuccess { apkFile ->
-                  availableUpdate = null
-                  GitHubUpdater.launchApkInstaller(context, apkFile)
+                  downloadedApkFile = apkFile
                 }
                 .onFailure { err ->
                   updateDownloadError = err.localizedMessage ?: "Download error"
                 }
             }
           },
+          onInstallClick = {
+            downloadedApkFile?.let { apkFile ->
+              runCatching {
+                GitHubUpdater.launchApkInstaller(
+                  context = context,
+                  apkFile = apkFile,
+                  chooserTitle = context.getString(R.string.update_installer_chooser_title),
+                )
+              }.onFailure { err ->
+                scope.launch {
+                  snackbarHostState.showSnackbar(
+                    context.getString(
+                      R.string.update_installer_launch_failed,
+                      err.localizedMessage ?: "Installer error",
+                    )
+                  )
+                }
+              }
+            }
+          },
           onBrowserClick = {
+            downloadedApkFile = null
             availableUpdate = null
             GitHubUpdater.openDownloadInBrowser(context, update.apkDownloadUrl)
           },
-          onDismiss = { availableUpdate = null },
+          onDismiss = {
+            downloadedApkFile = null
+            availableUpdate = null
+          },
         )
       }
     }
