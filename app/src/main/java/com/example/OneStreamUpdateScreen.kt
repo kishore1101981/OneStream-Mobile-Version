@@ -436,7 +436,10 @@ internal fun FullScreenUpdatePage(
                 val sizeMb = update.apkSizeBytes / (1024f * 1024f)
                 MetadataPill(text = stringResource(R.string.update_size_mb, sizeMb))
               }
-              if (update.publishedAt.isNotBlank()) {
+              if (
+                update.publishedAt.isNotBlank() &&
+                  !update.publishedAt.trim().equals("null", ignoreCase = true)
+              ) {
                 MetadataPill(text = stringResource(R.string.update_published_label, update.publishedAt))
               }
             }
@@ -1088,20 +1091,24 @@ private fun UpgradeStepTracker(activeStage: Int) {
 
 private fun parseReleaseNotes(rawNotes: String): List<String> {
   if (rawNotes.isBlank()) return emptyList()
+  val nullLikePattern = Regex("^(null|nil|none|n/a|undefined)\\.?$", RegexOption.IGNORE_CASE)
   return rawNotes
     .lineSequence()
     .map { line ->
-      line.trim()
+      line
+        .replace(Regex("[\\u200B-\\u200D\\uFEFF]"), "")
+        .trim()
         .replace(Regex("^#+\\s*"), "")
         .replace(Regex("^[-*•]\\s+"), "")
         .replace("**", "")
         .replace("`", "")
         .trim()
     }
-    .filter {
-      it.isNotBlank() &&
-        !it.startsWith("---") &&
-        !it.equals("null", ignoreCase = true)
+    .filter { line ->
+      val stripped = line.trim('"', '\'', '(', ')', '[', ']').trim()
+      stripped.isNotBlank() &&
+        !stripped.startsWith("---") &&
+        !nullLikePattern.matches(stripped)
     }
     .take(12)
     .toList()

@@ -534,7 +534,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.64",
+      installedVersion = "1.0.66",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,

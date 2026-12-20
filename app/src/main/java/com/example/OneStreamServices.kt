@@ -289,9 +289,26 @@ object GitHubUpdater {
 
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         val json = JSONObject(body)
-        fun JSONObject.optCleanString(key: String): String =
-          if (isNull(key)) ""
-          else optString(key, "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
+        fun JSONObject.optCleanString(key: String): String {
+          if (isNull(key)) return ""
+          val cleaned =
+            optString(key, "")
+              .replace(Regex("[\\u200B-\\u200D\\uFEFF]"), "")
+              .trim()
+          val stripped = cleaned.trim('"', '\'', '`', '(', ')', '[', ']', '.').trim()
+          return if (
+            stripped.isEmpty() ||
+              stripped.equals("null", ignoreCase = true) ||
+              stripped.equals("nil", ignoreCase = true) ||
+              stripped.equals("none", ignoreCase = true) ||
+              stripped.equals("undefined", ignoreCase = true) ||
+              stripped.equals("n/a", ignoreCase = true)
+          ) {
+            ""
+          } else {
+            cleaned
+          }
+        }
 
         val tagName = json.optCleanString("tag_name")
 

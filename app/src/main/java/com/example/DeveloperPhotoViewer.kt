@@ -58,9 +58,30 @@ internal enum class PhotoRevealStyle {
   GLASS_RISE,
 }
 
+internal val DeveloperScenePhotos: List<Int> =
+  listOf(
+    R.drawable.dev_scene_skyline_1797783465999,
+    R.drawable.dev_scene_mountain_shades_1797783877581,
+    R.drawable.dev_scene_tokyo_shades_1797783876728,
+    R.drawable.dev_scene_paris_shades_1797783877359,
+    R.drawable.dev_scene_coast_shades_1797783878133,
+    R.drawable.dev_scene_library_1797783498773,
+    R.drawable.dev_scene_rooftop_shades_1797783909388,
+    R.drawable.dev_scene_studio_shades_1797783910395,
+    R.drawable.dev_scene_cafe_1797783528406,
+    R.drawable.dev_scene_garden_shades_1797783909902,
+    R.drawable.dev_scene_jet_shades_1797783911328,
+    R.drawable.dev_scene_monochrome_1797783530887,
+  )
+
 internal fun pickNextRandomStyle(previous: PhotoRevealStyle?): PhotoRevealStyle {
   val candidates = PhotoRevealStyle.entries.filter { it != previous }
   return candidates[Random.nextInt(candidates.size)]
+}
+
+internal fun pickNextRandomSceneIndex(previous: Int?): Int {
+  val indices = DeveloperScenePhotos.indices.filter { it != previous }
+  return indices[Random.nextInt(indices.size)]
 }
 
 @Composable
@@ -74,10 +95,19 @@ internal fun DeveloperPhotoRevealOverlay(
 
   var replaySeed by remember { mutableIntStateOf(0) }
   var activeStyle by remember { mutableIntStateOf(initialStyle.ordinal) }
+  var activeSceneIndex by remember { mutableIntStateOf(pickNextRandomSceneIndex(null)) }
   val style = PhotoRevealStyle.entries[activeStyle]
+  val sceneRes = DeveloperScenePhotos[activeSceneIndex]
 
   val progress = remember(replaySeed) { Animatable(0f) }
   val scrimAlpha = remember(replaySeed) { Animatable(0f) }
+
+  val showAnotherRandomScene: () -> Unit = {
+    val nextStyle = onPickAnotherStyle(style)
+    activeStyle = nextStyle.ordinal
+    activeSceneIndex = pickNextRandomSceneIndex(activeSceneIndex)
+    replaySeed += 1
+  }
 
   LaunchedEffect(replaySeed, activeStyle) {
     scrimAlpha.animateTo(1f, animationSpec = tween(380))
@@ -131,7 +161,7 @@ internal fun DeveloperPhotoRevealOverlay(
         )
         .testTag("developer_photo_overlay"),
   ) {
-    // Centered portrait card (no animation label above the photo)
+    // Centered AI portrait scene card (tap photo to reveal another random AI scene)
     Column(
       modifier =
         Modifier.align(Alignment.Center)
@@ -194,14 +224,15 @@ internal fun DeveloperPhotoRevealOverlay(
             }
             .clip(RoundedCornerShape(22.dp))
             .background(Color(0xFF0E1B2A))
-            .border(2.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(22.dp)),
+            .border(2.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(22.dp))
+            .clickable(onClick = showAnotherRandomScene),
         contentAlignment = Alignment.Center,
       ) {
         Image(
-          painter = painterResource(id = R.drawable.img_developer_kishore),
+          painter = painterResource(id = sceneRes),
           contentDescription = stringResource(R.string.easter_egg_developer_name),
           contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f),
+          modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f),
         )
       }
 
@@ -220,7 +251,7 @@ internal fun DeveloperPhotoRevealOverlay(
       }
     }
 
-    // Top-right vertical icon controls: Close (exits straight to main window) & Replay
+    // Top-right vertical icon controls: Close (exits straight to main window) & Next random AI scene
     Column(
       modifier =
         Modifier.align(Alignment.TopEnd)
@@ -246,11 +277,7 @@ internal fun DeveloperPhotoRevealOverlay(
       }
 
       IconButton(
-        onClick = {
-          val next = onPickAnotherStyle(style)
-          activeStyle = next.ordinal
-          replaySeed += 1
-        },
+        onClick = showAnotherRandomScene,
         modifier =
           Modifier.size(48.dp)
             .clip(CircleShape)

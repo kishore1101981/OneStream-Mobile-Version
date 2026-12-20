@@ -47,7 +47,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -128,12 +127,11 @@ private fun OneStreamEasterEggContent(
 ) {
   // Page 0: CEO / Boyd Greeting + cursive hello  |  Page 1: App Developer Info
   var currentPage by remember { mutableIntStateOf(0) }
-  var replayToken by remember { mutableIntStateOf(0) }
-  var showHero by remember(replayToken) { mutableStateOf(false) }
-  var showHello by remember(replayToken) { mutableStateOf(false) }
+  var showHero by remember { mutableStateOf(false) }
+  var showHello by remember { mutableStateOf(false) }
   var activePhotoStyle by remember { mutableStateOf<PhotoRevealStyle?>(null) }
 
-  val helloWriteProgress = remember(replayToken) { Animatable(0f) }
+  val helloWriteProgress = remember { Animatable(0f) }
 
   BackHandler {
     if (activePhotoStyle != null) {
@@ -145,7 +143,7 @@ private fun OneStreamEasterEggContent(
     }
   }
 
-  LaunchedEffect(replayToken) {
+  LaunchedEffect(Unit) {
     delay(80)
     showHero = true
     delay(450)
@@ -482,12 +480,6 @@ private fun OneStreamEasterEggContent(
                 }
 
                 Text(
-                  text = stringResource(R.string.easter_egg_tap_photo_hint),
-                  color = Color.White.copy(alpha = 0.56f),
-                  fontSize = 12.sp,
-                )
-
-                Text(
                   text = stringResource(R.string.easter_egg_developer_name),
                   color = Color.White,
                   fontSize = 22.sp,
@@ -554,50 +546,24 @@ private fun OneStreamEasterEggContent(
       }
     }
 
-    // Top-right vertical icon controls: Close & Replay (never collides with bottom edge)
-    Column(
+    // Top-right Close icon control (no refresh icon in the easter egg)
+    IconButton(
+      onClick = onDismiss,
       modifier =
         Modifier.align(Alignment.TopEnd)
           .statusBarsPadding()
-          .padding(top = 16.dp, end = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
+          .padding(top = 16.dp, end = 16.dp)
+          .size(48.dp)
+          .clip(CircleShape)
+          .background(Color.White)
+          .testTag("easter_egg_close_button"),
     ) {
-      IconButton(
-        onClick = onDismiss,
-        modifier =
-          Modifier.size(48.dp)
-            .clip(CircleShape)
-            .background(Color.White)
-            .testTag("easter_egg_close_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Filled.Close,
-          contentDescription = stringResource(R.string.easter_egg_close),
-          tint = Color.Black,
-          modifier = Modifier.size(22.dp),
-        )
-      }
-
-      IconButton(
-        onClick = {
-          currentPage = 0
-          replayToken += 1
-        },
-        modifier =
-          Modifier.size(48.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape)
-            .testTag("easter_egg_replay_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Filled.Refresh,
-          contentDescription = stringResource(R.string.easter_egg_replay),
-          tint = Color.White,
-          modifier = Modifier.size(22.dp),
-        )
-      }
+      Icon(
+        imageVector = Icons.Filled.Close,
+        contentDescription = stringResource(R.string.easter_egg_close),
+        tint = Color.Black,
+        modifier = Modifier.size(22.dp),
+      )
     }
 
     activePhotoStyle?.let { currentStyle ->

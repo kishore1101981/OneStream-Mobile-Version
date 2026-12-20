@@ -44,6 +44,28 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.66",
+      buildCode = 66,
+      title = "Developer Shades & Eyewear Collection",
+      changes =
+        listOf(
+          "Updated 8 AI developer portrait scenes with varied sunglasses/shades styles (gold aviators, matte-black wayfarers, round tortoiseshell, blue-mirrored, rimless gradient, geometric acetate, translucent champagne, and brushed-silver navigators)",
+          "Kept 4 classic-glasses scenes alongside the unchanged main developer avatar photo",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.65",
+      buildCode = 65,
+      title = "12 AI Developer Scenes, Bouncy Launch & Cleanup",
+      changes =
+        listOf(
+          "Added 12 face-consistent AI-generated developer portrait scenes that appear at random when tapping the photo",
+          "Removed the tap-photo hint text and the refresh icon from the easter egg",
+          "Added a bouncy spring entrance animation every time the app opens or resumes",
+          "Hardened What's New release note filtering against empty or placeholder entries during upgrades",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.64",
       buildCode = 64,
       title = "Top-Right Easter Egg Icons & Cleaner Photo View",
@@ -62,7 +84,7 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
         listOf(
           "Separated the easter egg into two dedicated pages: CEO/Boyd Greeting and App Developer, with pinned bottom navigation so Close is always fully visible",
           "Slowed down all 6 random developer photo reveal animations for smoother viewing",
-          "Fixed the literal \"null\" bullet appearing under What's New when GitHub release notes are empty",
+          "Removed empty placeholder bullets under What's New when GitHub release notes are blank",
           "Shows the app installer icon and opens the Android Package Installer directly after the completion flash",
         ),
     ),
