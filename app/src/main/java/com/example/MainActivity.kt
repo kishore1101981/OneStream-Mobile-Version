@@ -15,6 +15,12 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,7 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.OneStreamTheme
-import com.example.ui.theme.OneStreamThemeStyle
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -74,15 +79,6 @@ fun OneStreamApp(
   val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
-
-  var activeTheme by remember(context) {
-    val savedName = OneStreamDefaults.getSavedThemeStyleName(context)
-    val initial =
-      OneStreamThemeStyle.entries.firstOrNull { it.name == savedName }
-        ?: OneStreamThemeStyle.IOS_LIQUID_GLASS
-    mutableStateOf(initial)
-  }
-  var showThemeDialog by remember { mutableStateOf(false) }
 
   val installedVersion = remember(context) { OneStreamDefaults.getAppVersionName(context) }
   var serverInput by remember { mutableStateOf(OneStreamDefaults.getLastServer(context)) }
@@ -300,12 +296,11 @@ fun OneStreamApp(
     }
   }
 
-  OneStreamTheme(themeStyle = activeTheme) {
+  OneStreamTheme {
     val workspaceUrl = activeWorkspaceUrl
     if (workspaceUrl == null) {
       LogonScreen(
         installedVersion = installedVersion,
-        activeTheme = activeTheme,
         serverInput = serverInput,
         savedServers = savedServers,
         isConnected = isConnected,
@@ -334,30 +329,16 @@ fun OneStreamApp(
         onLogonClick = onLogonClick,
         onLogoffClick = disconnectVpnAndExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
-        onOpenThemePicker = { showThemeDialog = true },
       )
     } else {
       OneStreamWorkspaceScreen(
         targetUrl = workspaceUrl,
         installedVersion = installedVersion,
-        activeTheme = activeTheme,
         preloadedWebView = preloadedWebView,
         onConsumePreloadedWebView = { preloadedWebView = null },
         snackbarHostState = snackbarHostState,
         onVersionClick = { checkUpdates(manualTrigger = true) },
-        onOpenThemePicker = { showThemeDialog = true },
         onLogoff = disconnectVpnAndExit,
-      )
-    }
-
-    if (showThemeDialog) {
-      ThemePickerDialog(
-        activeTheme = activeTheme,
-        onSelectTheme = { chosen ->
-          activeTheme = chosen
-          OneStreamDefaults.saveThemeStyleName(context, chosen.name)
-        },
-        onDismiss = { showThemeDialog = false },
       )
     }
 
@@ -371,41 +352,48 @@ fun OneStreamApp(
       )
     }
 
-    availableUpdate?.let { update ->
-      UpdateAvailableDialog(
-        update = update,
-        isDownloadingUpdate = isDownloadingUpdate,
-        downloadedBytes = downloadedBytes,
-        totalUpdateBytes = totalUpdateBytes,
-        updateDownloadError = updateDownloadError,
-        onDownloadClick = {
-          isDownloadingUpdate = true
-          downloadedBytes = 0L
-          totalUpdateBytes = update.apkSizeBytes
-          updateDownloadError = null
-          scope.launch {
-            val downloadResult =
-              GitHubUpdater.downloadApkToCache(context, update) { dl, total ->
-                downloadedBytes = dl
-                if (total > 0L) totalUpdateBytes = total
-              }
-            isDownloadingUpdate = false
-            downloadResult
-              .onSuccess { apkFile ->
-                availableUpdate = null
-                GitHubUpdater.launchApkInstaller(context, apkFile)
-              }
-              .onFailure { err ->
-                updateDownloadError = err.localizedMessage ?: "Download error"
-              }
-          }
-        },
-        onBrowserClick = {
-          availableUpdate = null
-          GitHubUpdater.openDownloadInBrowser(context, update.apkDownloadUrl)
-        },
-        onDismiss = { availableUpdate = null },
-      )
+    AnimatedVisibility(
+      visible = availableUpdate != null,
+      enter = fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 10 },
+      exit = fadeOut(tween(200)) + slideOutVertically(tween(220)) { it / 12 },
+    ) {
+      availableUpdate?.let { update ->
+        FullScreenUpdatePage(
+          installedVersion = installedVersion,
+          update = update,
+          isDownloadingUpdate = isDownloadingUpdate,
+          downloadedBytes = downloadedBytes,
+          totalUpdateBytes = totalUpdateBytes,
+          updateDownloadError = updateDownloadError,
+          onDownloadClick = {
+            isDownloadingUpdate = true
+            downloadedBytes = 0L
+            totalUpdateBytes = update.apkSizeBytes
+            updateDownloadError = null
+            scope.launch {
+              val downloadResult =
+                GitHubUpdater.downloadApkToCache(context, update) { dl, total ->
+                  downloadedBytes = dl
+                  if (total > 0L) totalUpdateBytes = total
+                }
+              isDownloadingUpdate = false
+              downloadResult
+                .onSuccess { apkFile ->
+                  availableUpdate = null
+                  GitHubUpdater.launchApkInstaller(context, apkFile)
+                }
+                .onFailure { err ->
+                  updateDownloadError = err.localizedMessage ?: "Download error"
+                }
+            }
+          },
+          onBrowserClick = {
+            availableUpdate = null
+            GitHubUpdater.openDownloadInBrowser(context, update.apkDownloadUrl)
+          },
+          onDismiss = { availableUpdate = null },
+        )
+      }
     }
   }
 }

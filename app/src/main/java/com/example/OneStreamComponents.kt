@@ -3,7 +3,9 @@ package com.example
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -21,12 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
@@ -35,11 +38,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -50,16 +50,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,13 +69,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.LocalGlassTokens
+import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalMonoTokens
 import com.example.ui.theme.OneStreamTheme
-import com.example.ui.theme.OneStreamThemeStyle
-import com.example.ui.theme.StatusGreenDark
-import com.example.ui.theme.StatusGreenLight
-import com.example.ui.theme.StatusRedDark
-import com.example.ui.theme.StatusRedLight
+import com.example.ui.theme.TopBarContent
 
 internal enum class StatusKind {
   NEUTRAL,
@@ -91,7 +88,6 @@ internal data class StatusBanner(
 @Composable
 internal fun LogonScreen(
   installedVersion: String,
-  activeTheme: OneStreamThemeStyle,
   serverInput: String,
   savedServers: List<String>,
   isConnected: Boolean,
@@ -106,15 +102,13 @@ internal fun LogonScreen(
   onLogonClick: () -> Unit,
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
-  onOpenThemePicker: () -> Unit,
 ) {
   BackHandler(onBack = onLogoffClick)
 
   var showSavedServersMenu by remember { mutableStateOf(false) }
   var showMoreMenu by remember { mutableStateOf(false) }
-  val isDark = isSystemInDarkTheme()
-  val glass = LocalGlassTokens.current
-  val buttonShape = RoundedCornerShape(glass.buttonCornerRadius)
+  val mono = LocalMonoTokens.current
+  val controlShape = RoundedCornerShape(mono.controlCornerRadius)
 
   AppAmbientBackdrop {
     Scaffold(
@@ -122,204 +116,170 @@ internal fun LogonScreen(
       contentWindowInsets = WindowInsets.safeDrawing,
       snackbarHost = { SnackbarHost(snackbarHostState) },
       topBar = {
-        OneStreamTopBar(
-          installedVersion = installedVersion,
-          subtitle = null,
-          showVersionPill = true,
-          onVersionClick = onVersionClick,
-          extraActions = {
-            Box {
-              GlassEllipsesButton(
-                onClick = { showMoreMenu = true },
-                modifier = Modifier.padding(end = 4.dp).testTag("logon_more_button"),
-              )
-              DropdownMenu(
-                expanded = showMoreMenu,
-                onDismissRequest = { showMoreMenu = false },
-                containerColor = glass.menuGlass,
-              ) {
-                DropdownMenuItem(
-                  text = {
-                    Column {
-                      Text(
-                        text = stringResource(R.string.menu_theme_style),
-                        fontWeight = FontWeight.Medium,
-                      )
-                      Text(
-                        text = activeTheme.displayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                      )
-                    }
-                  },
-                  leadingIcon = {
-                    Icon(
-                      painter = painterResource(id = R.drawable.ic_theme_palette),
-                      contentDescription = null,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  },
-                  onClick = {
-                    showMoreMenu = false
-                    onOpenThemePicker()
-                  },
-                  modifier = Modifier.testTag("theme_menu_item"),
+        Column {
+          OneStreamTopBar(
+            installedVersion = installedVersion,
+            subtitle = null,
+            showVersionPill = true,
+            onVersionClick = onVersionClick,
+            extraActions = {
+              Box {
+                GlassEllipsesButton(
+                  onClick = { showMoreMenu = true },
+                  modifier = Modifier.padding(end = 4.dp).testTag("logon_more_button"),
                 )
-                HorizontalDivider()
-                DropdownMenuItem(
-                  text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
-                  leadingIcon = {
-                    Icon(
-                      painter = painterResource(id = R.drawable.ic_system_update),
-                      contentDescription = null,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  },
-                  onClick = {
-                    showMoreMenu = false
-                    onVersionClick()
-                  },
-                )
+                DropdownMenu(
+                  expanded = showMoreMenu,
+                  onDismissRequest = { showMoreMenu = false },
+                  containerColor = mono.menuSurface,
+                ) {
+                  DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
+                    leadingIcon = {
+                      Icon(
+                        painter = painterResource(id = R.drawable.ic_system_update),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                      )
+                    },
+                    onClick = {
+                      showMoreMenu = false
+                      onVersionClick()
+                    },
+                  )
+                }
               }
+            },
+          )
+          // Crisp charcoal sub-bar echoing the OneStream desktop reference bar
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .background(mono.subBar)
+                .padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Box(
+                modifier =
+                  Modifier.size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (isVpnActive) Color.White else Color.White.copy(alpha = 0.35f))
+              )
+              Text(
+                text = stringResource(R.string.logon_subbar_label, installedVersion),
+                color = TopBarContent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
-          },
-        )
+            Text(
+              text =
+                if (isVpnActive) stringResource(R.string.vpn_chip_connected)
+                else stringResource(R.string.vpn_chip_disconnected),
+              color = if (isVpnActive) TopBarContent else TopBarContent.copy(alpha = 0.62f),
+              fontSize = 11.sp,
+              fontWeight = if (isVpnActive) FontWeight.SemiBold else FontWeight.Normal,
+              maxLines = 1,
+            )
+          }
+          HorizontalDivider(thickness = 1.dp, color = mono.borderSubtle)
+        }
       },
     ) { innerPadding ->
-      Column(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .padding(innerPadding)
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+      Box(
+        modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
+        contentAlignment = Alignment.TopCenter,
       ) {
         Column(
-          modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-          verticalArrangement = Arrangement.spacedBy(16.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier =
+            Modifier.fillMaxWidth()
+              .widthIn(max = 560.dp)
+              .verticalScroll(rememberScrollState())
+              .padding(horizontal = 20.dp, vertical = 22.dp),
+          verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-          GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = glass.cardCornerRadius,
-          ) {
+          // Crisp bold heading on white/black canvas matching reference
+          Text(
+            text = stringResource(R.string.authentication_header),
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground,
+          )
+
+          // Server Address field + square saved-servers "..." trigger button
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              text = stringResource(R.string.server_address_label),
+              style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-              OneStreamGlassLogo(size = 56.dp, cornerRadius = 15.dp)
-              Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                  text = stringResource(R.string.app_name),
-                  style = MaterialTheme.typography.headlineSmall,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                  text = stringResource(R.string.subtitle_enterprise_client),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            }
-          }
-
-          val vpnColor =
-            if (isVpnActive) {
-              if (isDark) StatusGreenDark else StatusGreenLight
-            } else {
-              if (isDark) StatusRedDark else StatusRedLight
-            }
-          val vpnText =
-            if (isVpnActive) {
-              stringResource(R.string.vpn_chip_connected)
-            } else {
-              stringResource(R.string.vpn_chip_disconnected)
-            }
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = vpnColor.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, vpnColor.copy(alpha = 0.38f)),
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              Icon(
-                painter = painterResource(id = R.drawable.ic_vpn_key),
-                contentDescription = null,
-                tint = vpnColor,
-                modifier = Modifier.size(18.dp),
-              )
-              Text(
-                text = vpnText,
-                color = vpnColor,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-              )
-            }
-          }
-
-          GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = glass.cardCornerRadius,
-          ) {
-            Column(
-              modifier = Modifier.fillMaxWidth().padding(20.dp),
-              verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-              Text(
-                text = stringResource(R.string.authentication_header),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+              OutlinedTextField(
+                value = serverInput,
+                onValueChange = onServerInputChange,
+                placeholder = {
+                  Text(
+                    text = stringResource(R.string.server_address_placeholder),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                },
+                singleLine = true,
+                shape = controlShape,
+                colors =
+                  OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = mono.cardSurface,
+                    unfocusedContainerColor = mono.cardSurface,
+                    focusedBorderColor = MaterialTheme.colorScheme.onBackground,
+                    unfocusedBorderColor = mono.border,
+                    focusedTextColor = MaterialTheme.colorScheme.onBackground,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
+                    cursorColor = MaterialTheme.colorScheme.onBackground,
+                  ),
+                keyboardOptions =
+                  KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                  ),
+                keyboardActions = KeyboardActions(onDone = { onConnectClick() }),
+                modifier = Modifier.weight(1f).testTag("server_address_input"),
               )
 
-              Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                  value = serverInput,
-                  onValueChange = onServerInputChange,
-                  label = { Text(stringResource(R.string.server_address_label)) },
-                  placeholder = { Text(stringResource(R.string.server_address_placeholder)) },
-                  singleLine = true,
-                  shape = RoundedCornerShape(glass.buttonCornerRadius),
-                  colors =
-                    OutlinedTextFieldDefaults.colors(
-                      focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
-                      unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.22f),
-                      focusedBorderColor = MaterialTheme.colorScheme.primary,
-                      unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    ),
-                  trailingIcon = {
-                    IconButton(
-                      onClick = { showSavedServersMenu = true },
-                      modifier = Modifier.testTag("saved_servers_button"),
-                    ) {
-                      Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = stringResource(R.string.saved_servers_desc),
-                      )
-                    }
-                  },
-                  keyboardOptions =
-                    KeyboardOptions(
-                      keyboardType = KeyboardType.Uri,
-                      imeAction = ImeAction.Done,
-                    ),
-                  keyboardActions = KeyboardActions(onDone = { onConnectClick() }),
-                  modifier = Modifier.fillMaxWidth().testTag("server_address_input"),
-                )
+              Box {
+                Box(
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize()
+                      .size(54.dp)
+                      .clip(controlShape)
+                      .background(mono.secondaryButtonBg)
+                      .border(1.dp, mono.border, controlShape)
+                      .clickable { showSavedServersMenu = true }
+                      .testTag("saved_servers_button"),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = "…",
+                    color = mono.secondaryButtonContent,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                  )
+                }
 
                 DropdownMenu(
                   expanded = showSavedServersMenu,
                   onDismissRequest = { showSavedServersMenu = false },
-                  containerColor = glass.menuGlass,
+                  containerColor = mono.menuSurface,
                 ) {
                   if (savedServers.isEmpty()) {
                     DropdownMenuItem(
@@ -339,158 +299,211 @@ internal fun LogonScreen(
                   }
                 }
               }
+            }
+          }
 
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+          // Action Row 1: Connect / Disconnect (matches desktop reference layout)
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Button(
+              onClick = onConnectClick,
+              enabled = !isCheckingConnection,
+              shape = controlShape,
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor =
+                    if (isConnected) mono.secondaryButtonBg else MaterialTheme.colorScheme.primary,
+                  contentColor =
+                    if (isConnected) mono.secondaryButtonContent else MaterialTheme.colorScheme.onPrimary,
+                  disabledContainerColor = mono.disabledButtonBg,
+                  disabledContentColor = mono.disabledButtonContent,
+                ),
+              border = if (isConnected) BorderStroke(1.dp, mono.border) else null,
+              elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+              contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("connect_button"),
+            ) {
+              if (isCheckingConnection) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(16.dp),
+                  strokeWidth = 2.dp,
+                  color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+              } else if (isConnected) {
+                Icon(
+                  imageVector = Icons.Filled.CheckCircle,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+              }
+              Text(stringResource(R.string.btn_connect), fontWeight = FontWeight.Medium)
+            }
+
+            OutlinedButton(
+              onClick = onDisconnectClick,
+              enabled = (isConnected || isVpnActive) && !isCheckingConnection,
+              shape = controlShape,
+              colors =
+                ButtonDefaults.outlinedButtonColors(
+                  containerColor = mono.secondaryButtonBg,
+                  contentColor = mono.secondaryButtonContent,
+                  disabledContainerColor = mono.disabledButtonBg,
+                  disabledContentColor = mono.disabledButtonContent,
+                ),
+              border =
+                BorderStroke(
+                  1.dp,
+                  if ((isConnected || isVpnActive) && !isCheckingConnection) mono.border
+                  else mono.disabledButtonBorder,
+                ),
+              contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("disconnect_button"),
+            ) {
+              Text(stringResource(R.string.btn_disconnect), fontWeight = FontWeight.Medium)
+            }
+          }
+
+          // Action Row 2: Logon / Logoff
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Button(
+              onClick = onLogonClick,
+              enabled = isConnected && !isCheckingConnection,
+              shape = controlShape,
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary,
+                  disabledContainerColor = mono.disabledButtonBg,
+                  disabledContentColor = mono.disabledButtonContent,
+                ),
+              border =
+                if (!isConnected || isCheckingConnection) BorderStroke(1.dp, mono.disabledButtonBorder)
+                else null,
+              elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+              contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logon_button"),
+            ) {
+              Text(stringResource(R.string.btn_logon), fontWeight = FontWeight.Medium)
+            }
+
+            OutlinedButton(
+              onClick = onLogoffClick,
+              enabled = !isCheckingConnection,
+              shape = controlShape,
+              colors =
+                ButtonDefaults.outlinedButtonColors(
+                  containerColor = mono.secondaryButtonBg,
+                  contentColor = mono.secondaryButtonContent,
+                  disabledContainerColor = mono.disabledButtonBg,
+                  disabledContentColor = mono.disabledButtonContent,
+                ),
+              border =
+                BorderStroke(1.dp, if (!isCheckingConnection) mono.border else mono.disabledButtonBorder),
+              contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logoff_button"),
+            ) {
+              Text(stringResource(R.string.btn_logoff), fontWeight = FontWeight.Medium)
+            }
+          }
+
+          HorizontalDivider(color = mono.borderSubtle)
+
+          // Clean monochrome VPN status row
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(controlShape)
+                .background(mono.cardMutedSurface)
+                .border(1.dp, mono.borderSubtle, controlShape)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.ic_vpn_key),
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onBackground,
+              modifier = Modifier.size(18.dp),
+            )
+            Text(
+              text =
+                if (isVpnActive) stringResource(R.string.vpn_chip_connected)
+                else stringResource(R.string.vpn_chip_disconnected),
+              color = MaterialTheme.colorScheme.onBackground,
+              style = MaterialTheme.typography.bodySmall,
+              fontWeight = FontWeight.Medium,
+            )
+          }
+
+          // Monochrome status feedback banner
+          AnimatedVisibility(visible = statusBanner != null) {
+            statusBanner?.let { banner ->
+              val isSolid = banner.kind == StatusKind.CONNECTED
+              val container =
+                if (isSolid) MaterialTheme.colorScheme.primary else mono.cardMutedSurface
+              val contentColor =
+                if (isSolid) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onBackground
+              val borderColor =
+                when (banner.kind) {
+                  StatusKind.CONNECTED -> MaterialTheme.colorScheme.primary
+                  StatusKind.ERROR -> MaterialTheme.colorScheme.onBackground
+                  StatusKind.NEUTRAL -> mono.border
+                }
+
+              Surface(
+                modifier = Modifier.fillMaxWidth().testTag("status_text"),
+                shape = controlShape,
+                color = container,
+                border = BorderStroke(if (banner.kind == StatusKind.ERROR) 1.5.dp else 1.dp, borderColor),
               ) {
-                if (!isConnected) {
-                  Button(
-                    onClick = onConnectClick,
-                    enabled = !isCheckingConnection,
-                    shape = buttonShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("connect_button"),
-                  ) {
-                    if (isCheckingConnection) {
-                      CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                      )
-                    } else {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  when (banner.kind) {
+                    StatusKind.CONNECTED ->
                       Icon(
-                        painter = painterResource(id = R.drawable.ic_link),
+                        imageVector = Icons.Filled.CheckCircle,
                         contentDescription = null,
+                        tint = contentColor,
                         modifier = Modifier.size(18.dp),
                       )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_connect), fontWeight = FontWeight.SemiBold)
-                  }
-                } else {
-                  FilledTonalButton(
-                    onClick = onConnectClick,
-                    enabled = !isCheckingConnection,
-                    shape = buttonShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("connect_button"),
-                  ) {
-                    Icon(
-                      imageVector = Icons.Filled.CheckCircle,
-                      contentDescription = null,
-                      modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_connect), fontWeight = FontWeight.SemiBold)
-                  }
-                }
-
-                OutlinedButton(
-                  onClick = onDisconnectClick,
-                  enabled = (isConnected || isVpnActive) && !isCheckingConnection,
-                  shape = buttonShape,
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("disconnect_button"),
-                ) {
-                  Text(stringResource(R.string.btn_disconnect), fontWeight = FontWeight.Medium)
-                }
-              }
-
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-              ) {
-                Button(
-                  onClick = onLogonClick,
-                  enabled = isConnected && !isCheckingConnection,
-                  shape = buttonShape,
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = MaterialTheme.colorScheme.primary,
-                      contentColor = Color.White,
-                      disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                      disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                    ),
-                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logon_button"),
-                ) {
-                  Icon(
-                    painter = painterResource(id = R.drawable.ic_login),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(stringResource(R.string.btn_logon), fontWeight = FontWeight.SemiBold)
-                }
-
-                OutlinedButton(
-                  onClick = onLogoffClick,
-                  enabled = !isCheckingConnection,
-                  shape = buttonShape,
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("logoff_button"),
-                ) {
-                  Text(stringResource(R.string.btn_logoff), fontWeight = FontWeight.Medium)
-                }
-              }
-
-              AnimatedVisibility(visible = statusBanner != null) {
-                statusBanner?.let { banner ->
-                  val statusColor =
-                    when (banner.kind) {
-                      StatusKind.CONNECTED -> if (isDark) StatusGreenDark else StatusGreenLight
-                      StatusKind.ERROR -> if (isDark) StatusRedDark else StatusRedLight
-                      StatusKind.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                  Surface(
-                    modifier = Modifier.fillMaxWidth().testTag("status_text"),
-                    shape = RoundedCornerShape(12.dp),
-                    color = statusColor.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)),
-                  ) {
-                    Row(
-                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                      verticalAlignment = Alignment.CenterVertically,
-                      horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                      when (banner.kind) {
-                        StatusKind.CONNECTED ->
-                          Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(18.dp),
-                          )
-                        StatusKind.ERROR ->
-                          Icon(
-                            painter = painterResource(id = R.drawable.ic_error_outline),
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(18.dp),
-                          )
-                        StatusKind.NEUTRAL ->
-                          Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(18.dp),
-                          )
-                      }
-                      Text(
-                        text = banner.message,
-                        color = statusColor,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
+                    StatusKind.ERROR ->
+                      Icon(
+                        painter = painterResource(id = R.drawable.ic_error_outline),
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(18.dp),
                       )
-                    }
+                    StatusKind.NEUTRAL ->
+                      Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(18.dp),
+                      )
                   }
+                  Text(
+                    text = banner.message,
+                    color = contentColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                  )
                 }
               }
             }
           }
+
+          Spacer(modifier = Modifier.height(8.dp))
         }
       }
     }
@@ -502,8 +515,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.55",
-      activeTheme = OneStreamThemeStyle.IOS_LIQUID_GLASS,
+      installedVersion = "1.0.56",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -518,7 +530,6 @@ private fun LogonScreenPreview() {
       onLogonClick = {},
       onLogoffClick = {},
       onVersionClick = {},
-      onOpenThemePicker = {},
     )
   }
 }
@@ -530,110 +541,21 @@ internal fun CiscoInstallDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-    title = { Text(stringResource(R.string.vpn_dialog_title)) },
+    containerColor = MaterialTheme.colorScheme.surface,
+    shape = RoundedCornerShape(8.dp),
+    title = { Text(stringResource(R.string.vpn_dialog_title), fontWeight = FontWeight.SemiBold) },
     text = { Text(stringResource(R.string.vpn_dialog_message)) },
     confirmButton = {
       TextButton(
         onClick = onOpenPlayStore,
         modifier = Modifier.testTag("cisco_install_button"),
       ) {
-        Text(stringResource(R.string.vpn_dialog_install))
+        Text(stringResource(R.string.vpn_dialog_install), fontWeight = FontWeight.SemiBold)
       }
     },
     dismissButton = {
       TextButton(onClick = onDismiss) {
         Text(stringResource(R.string.vpn_dialog_cancel))
-      }
-    },
-  )
-}
-
-@Composable
-internal fun UpdateAvailableDialog(
-  update: ReleaseUpdateInfo,
-  isDownloadingUpdate: Boolean,
-  downloadedBytes: Long,
-  totalUpdateBytes: Long,
-  updateDownloadError: String?,
-  onDownloadClick: () -> Unit,
-  onBrowserClick: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  val hostView = LocalView.current
-  DisposableEffect(isDownloadingUpdate) {
-    hostView.keepScreenOn = isDownloadingUpdate
-    onDispose { hostView.keepScreenOn = false }
-  }
-
-  AlertDialog(
-    onDismissRequest = { if (!isDownloadingUpdate) onDismiss() },
-    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-    icon = {
-      OneStreamGlassLogo(size = 46.dp, cornerRadius = 12.dp)
-    },
-    title = {
-      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(stringResource(R.string.update_dialog_title, update.tagName))
-      }
-    },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.update_dialog_message))
-        if (isDownloadingUpdate) {
-          if (totalUpdateBytes > 0L) {
-            val pct = ((downloadedBytes * 100L) / totalUpdateBytes).toInt().coerceIn(0, 100)
-            val dlMb = downloadedBytes / (1024f * 1024f)
-            val totalMb = totalUpdateBytes / (1024f * 1024f)
-            Text(
-              text = stringResource(R.string.update_dialog_progress, pct, dlMb, totalMb),
-              style = MaterialTheme.typography.bodySmall,
-            )
-            LinearProgressIndicator(
-              progress = { (downloadedBytes.toFloat() / totalUpdateBytes.toFloat()).coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
-            )
-          } else {
-            Text(
-              text = stringResource(R.string.update_dialog_downloading),
-              style = MaterialTheme.typography.bodySmall,
-            )
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-          }
-        }
-        updateDownloadError?.let { errorMsg ->
-          Text(
-            text = stringResource(R.string.update_download_failed, errorMsg),
-            color = if (isSystemInDarkTheme()) StatusRedDark else StatusRedLight,
-            style = MaterialTheme.typography.bodySmall,
-          )
-        }
-      }
-    },
-    confirmButton = {
-      TextButton(
-        enabled = !isDownloadingUpdate,
-        onClick = onDownloadClick,
-        modifier = Modifier.testTag("update_download_button"),
-      ) {
-        Text(stringResource(R.string.update_dialog_download_btn))
-      }
-    },
-    dismissButton = {
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(
-          enabled = !isDownloadingUpdate,
-          onClick = onBrowserClick,
-          modifier = Modifier.testTag("update_browser_button"),
-        ) {
-          Text(stringResource(R.string.update_dialog_browser_btn))
-        }
-        TextButton(
-          enabled = !isDownloadingUpdate,
-          onClick = onDismiss,
-        ) {
-          Text(stringResource(R.string.update_dialog_later_btn))
-        }
       }
     },
   )

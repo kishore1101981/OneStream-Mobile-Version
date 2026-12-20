@@ -70,8 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.ui.theme.LocalGlassTokens
-import com.example.ui.theme.OneStreamThemeStyle
+import com.example.ui.theme.LocalMonoTokens
 import com.example.ui.theme.TopBarContent
 import kotlinx.coroutines.launch
 
@@ -79,17 +78,15 @@ import kotlinx.coroutines.launch
 internal fun OneStreamWorkspaceScreen(
   targetUrl: String,
   installedVersion: String,
-  activeTheme: OneStreamThemeStyle,
   preloadedWebView: WebView?,
   onConsumePreloadedWebView: () -> Unit,
   snackbarHostState: SnackbarHostState,
   onVersionClick: () -> Unit,
-  onOpenThemePicker: () -> Unit,
   onLogoff: () -> Unit,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val glass = LocalGlassTokens.current
+  val mono = LocalMonoTokens.current
   val webBgColor = MaterialTheme.colorScheme.background.toArgb()
 
   // Default to Mobile View (matches OneStream's responsive mobile UI and avoids heavy desktop WASM stalls)
@@ -457,35 +454,8 @@ internal fun OneStreamWorkspaceScreen(
               DropdownMenu(
                 expanded = showOptionsMenu,
                 onDismissRequest = { showOptionsMenu = false },
-                containerColor = glass.menuGlass,
+                containerColor = mono.menuSurface,
               ) {
-                DropdownMenuItem(
-                  text = {
-                    Column {
-                      Text(
-                        text = stringResource(R.string.menu_theme_style),
-                        fontWeight = FontWeight.Medium,
-                      )
-                      Text(
-                        text = activeTheme.displayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                      )
-                    }
-                  },
-                  leadingIcon = {
-                    Icon(
-                      painter = painterResource(id = R.drawable.ic_theme_palette),
-                      contentDescription = null,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  },
-                  onClick = {
-                    showOptionsMenu = false
-                    onOpenThemePicker()
-                  },
-                  modifier = Modifier.testTag("theme_menu_item"),
-                )
 
                 DropdownMenuItem(
                   text = {

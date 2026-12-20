@@ -23,7 +23,6 @@ object OneStreamDefaults {
   private const val PREFS_NAME = "onestream_mobile_prefs"
   private const val KEY_SAVED_SERVERS = "saved_servers"
   private const val KEY_LAST_SERVER = "last_server"
-  private const val KEY_THEME_STYLE = "theme_style"
 
   fun normalizeServerUrl(rawInput: String): String {
     val trimmed = rawInput.trim().ifBlank { DEFAULT_SERVER_URL }
@@ -77,16 +76,6 @@ object OneStreamDefaults {
       .putStringSet(KEY_SAVED_SERVERS, existing)
       .putString(KEY_LAST_SERVER, cleanInput.ifEmpty { DEFAULT_SERVER_URL })
       .apply()
-  }
-
-  fun getSavedThemeStyleName(context: Context): String? {
-    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getString(KEY_THEME_STYLE, null)
-  }
-
-  fun saveThemeStyleName(context: Context, styleName: String) {
-    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit().putString(KEY_THEME_STYLE, styleName).apply()
   }
 
   fun getAppVersionName(context: Context): String {
@@ -240,6 +229,9 @@ data class ReleaseUpdateInfo(
   val apkDownloadUrl: String,
   val apkFileName: String,
   val apkSizeBytes: Long = -1L,
+  val releaseNotes: String = "",
+  val publishedAt: String = "",
+  val releasePageUrl: String = "",
 )
 
 sealed class UpdateCheckOutcome {
@@ -249,25 +241,42 @@ sealed class UpdateCheckOutcome {
 }
 
 object GitHubUpdater {
-  private fun extractBuildNumberAfterLastDot(versionString: String): Int? {
+  private fun parseVersionParts(versionString: String): List<Int> {
     val cleaned = versionString.trim().removePrefix("v").removePrefix("V")
-    val lastDotIndex = cleaned.lastIndexOf('.')
-    if (lastDotIndex == -1 || lastDotIndex == cleaned.lastIndex) return null
-    val suffix = cleaned.substring(lastDotIndex + 1).takeWhile { it.isDigit() }
-    return suffix.toIntOrNull()
+    return cleaned
+      .substringBefore('-')
+      .substringBefore('+')
+      .split('.')
+      .mapNotNull { segment -> segment.takeWhile { it.isDigit() }.toIntOrNull() }
+  }
+
+  private fun isRemoteNewer(remoteVersion: String, localVersion: String): Boolean {
+    val remote = parseVersionParts(remoteVersion)
+    val local = parseVersionParts(localVersion)
+    if (remote.isEmpty() || local.isEmpty()) return false
+    val maxLen = maxOf(remote.size, local.size)
+    for (i in 0 until maxLen) {
+      val r = remote.getOrElse(i) { 0 }
+      val l = local.getOrElse(i) { 0 }
+      if (r != l) return r > l
+    }
+    return false
   }
 
   suspend fun checkLatestRelease(installedVersion: String): UpdateCheckOutcome =
     withContext(Dispatchers.IO) {
       var connection: HttpURLConnection? = null
       try {
-        val url = URL(OneStreamDefaults.GITHUB_LATEST_RELEASE_URL)
+        val cacheBuster = System.currentTimeMillis()
+        val url = URL("${OneStreamDefaults.GITHUB_LATEST_RELEASE_URL}?t=$cacheBuster")
         connection =
           (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            useCaches = false
             connectTimeout = 15_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("Cache-Control", "no-cache")
             setRequestProperty("User-Agent", "OneStreamMobile-Android")
           }
         val code = connection.responseCode
@@ -280,13 +289,16 @@ object GitHubUpdater {
 
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         val json = JSONObject(body)
-        val tagName = json.optString("tag_name", "")
-        val remoteBuild = extractBuildNumberAfterLastDot(tagName)
-        val localBuild = extractBuildNumberAfterLastDot(installedVersion)
+        val tagName = json.optString("tag_name", "").trim()
 
-        if (remoteBuild == null || localBuild == null || remoteBuild <= localBuild) {
+        if (!isRemoteNewer(tagName, installedVersion)) {
           return@withContext UpdateCheckOutcome.UpToDate
         }
+
+        val releaseNotes = json.optString("body", "").trim()
+        val publishedRaw = json.optString("published_at", "").trim()
+        val publishedDate = publishedRaw.substringBefore('T').takeIf { it.isNotBlank() }.orEmpty()
+        val releasePageUrl = json.optString("html_url", "").trim()
 
         val assets = json.optJSONArray("assets")
         if (assets != null) {
@@ -302,6 +314,9 @@ object GitHubUpdater {
                   apkDownloadUrl = downloadUrl,
                   apkFileName = name,
                   apkSizeBytes = sizeBytes,
+                  releaseNotes = releaseNotes,
+                  publishedAt = publishedDate,
+                  releasePageUrl = releasePageUrl,
                 )
               )
             }
