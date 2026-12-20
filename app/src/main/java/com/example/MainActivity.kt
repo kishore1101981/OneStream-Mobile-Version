@@ -441,8 +441,9 @@ fun OneStreamApp(
     }
 
     if (showEasterEgg) {
-      MatrixHelloEasterEggDialog(
+      OneStreamEasterEggDialog(
         installedVersion = installedVersion,
+        isVpnActive = isVpnActive,
         onDismiss = { showEasterEgg = false },
       )
     }

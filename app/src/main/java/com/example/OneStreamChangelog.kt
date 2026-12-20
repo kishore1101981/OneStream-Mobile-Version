@@ -1,5 +1,6 @@
 package com.example
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,22 +27,59 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalMonoTokens
 
 internal data class ChangelogEntry(
   val version: String,
+  val buildCode: Int,
   val title: String,
   val changes: List<String>,
 )
 
-/** Ordered newest-first so the latest update always stays at the top. */
+/** Complete ordered release history (newest always stays at the top). */
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.62",
+      buildCode = 62,
+      title = "Developer Avatar & Random Photo Animations",
+      changes =
+        listOf(
+          "Added Kishore Kumar Sekar's portrait as a circular avatar icon inside the App Developer card",
+          "Tapping the avatar opens the full-size portrait with one of 6 random animations (Elastic Zoom, 3D Card Flip, Swirl Bloom, Drop & Tilt, Iris Unfold, or Glass Rise)",
+          "Added a Randomize button inside the viewer to replay with a different animation",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.61",
+      buildCode = 61,
+      title = "CEO & Boyd Easter Egg + Developer Info",
+      changes =
+        listOf(
+          "Replaced the Matrix easter egg with the upscaled OneStream CEO (Tom Shea) portrait followed by the Apple-style cursive \"hello\" message",
+          "When connected to Cisco Secure Client VPN, the triple-tap easter egg showcases the upscaled Boyd logo (\"BOYD TRUSTED INNOVATION\")",
+          "Added App Developer Info card featuring Kishore Kumar Sekar and a clickable LinkedIn profile link",
+          "Removed unused Matrix font asset to keep the APK compact",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.60",
+      buildCode = 60,
+      title = "Full Version Information in What's New",
+      changes =
+        listOf(
+          "Added a complete Version Information card inside What's New with Version, Build Code, Package ID, Device OS, Supported Android range, Update Source, and Default Server",
+          "Added build badges, version count, and complete release history covering every milestone including v1.0.54 and initial foundation releases",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.59",
-      title = "What's New History & Matrix Fix",
+      buildCode = 59,
+      title = "What's New Menu & Matrix Fix",
       changes =
         listOf(
           "Added What's New release history under the three-dot (⋮) menu on both Logon and Workspace screens, with the newest update at the top",
@@ -51,6 +89,7 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
     ),
     ChangelogEntry(
       version = "v1.0.58",
+      buildCode = 58,
       title = "Matrix Easter Egg & Rich Release Notes",
       changes =
         listOf(
@@ -61,6 +100,7 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
     ),
     ChangelogEntry(
       version = "v1.0.57",
+      buildCode = 57,
       title = "Google Spiral Ring & Installer Chooser",
       changes =
         listOf(
@@ -71,6 +111,7 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
     ),
     ChangelogEntry(
       version = "v1.0.56",
+      buildCode = 56,
       title = "Full Black & White Concept",
       changes =
         listOf(
@@ -81,15 +122,28 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
     ),
     ChangelogEntry(
       version = "v1.0.55",
+      buildCode = 55,
       title = "Startup Error Fix & Companion iOS Project",
       changes =
         listOf(
           "Deferred WebView CookieManager initialization to eliminate the Chromium variations seed startup error",
           "Added a companion SwiftUI iOS project in ios/ with macOS build workflow",
+          "Added curated iOS-inspired themes (later unified into the black-and-white desktop concept in v1.0.56)",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.54",
+      buildCode = 54,
+      title = "OneStream Charcoal Header Styling",
+      changes =
+        listOf(
+          "Adopted the OneStream desktop charcoal header styling (#2D3033) for sharper brand alignment",
+          "Streamlined the top bar layout with centered logo alignment and cleaner spacing",
         ),
     ),
     ChangelogEntry(
       version = "v1.0.53",
+      buildCode = 53,
       title = "Auto VPN Disconnect on Exit",
       changes =
         listOf(
@@ -99,6 +153,7 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
     ),
     ChangelogEntry(
       version = "v1.0.52",
+      buildCode = 52,
       title = "Centered Glass Launcher Icon",
       changes =
         listOf(
@@ -108,12 +163,35 @@ internal val OneStreamVersionHistory: List<ChangelogEntry> =
     ),
     ChangelogEntry(
       version = "v1.0.51",
+      buildCode = 51,
       title = "VPN DNS Pre-Warm & SSO Auto-Retry",
       changes =
         listOf(
           "Pre-warms Microsoft SSO DNS (login.microsoftonline.com) when verifying server reachability",
           "Discards failed warmup WebViews and auto-retries transient DNS/connect timeouts after VPN activation",
           "Added one-tap Connect auto-resume when returning from Cisco Secure Client",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.50",
+      buildCode = 50,
+      title = "Workspace WebView & Multi-Window Support",
+      changes =
+        listOf(
+          "Full-featured OneStream Cloud WebView with Mobile/Desktop mode switch, reload, and progress bar",
+          "Multi-window popup stack support, native alert/confirm/prompt dialogs, file chooser, and document download handler",
+          "Persistent saved server addresses dropdown with automatic URL normalization to /applications",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.0",
+      buildCode = 1,
+      title = "Initial OneStream Mobile Release",
+      changes =
+        listOf(
+          "Core Android Jetpack Compose client targeting OneStream Cloud (boydcorp.onestreamcloud.com)",
+          "Mandatory Cisco Secure Client VPN check with Play Store prompt when not installed",
+          "Automated GitHub Releases APK update checker and in-app downloader with FileProvider install handoff",
         ),
     ),
   )
@@ -168,9 +246,82 @@ internal fun WhatsNewDialog(
     },
     text = {
       LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).testTag("whats_new_list"),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).testTag("whats_new_list"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        // Complete Version & Build Information card at the very top
+        item(key = "version_info_card") {
+          Column(
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(cardShape)
+                .background(mono.cardMutedSurface)
+                .border(width = 1.dp, color = mono.border, shape = cardShape)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = stringResource(R.string.whats_new_version_info_title),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = stringResource(R.string.whats_new_version_count, OneStreamVersionHistory.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            HorizontalDivider(color = mono.borderSubtle)
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_version),
+              value = "v$installedVersion",
+            )
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_build),
+              value = BuildConfig.VERSION_CODE.toString(),
+            )
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_package),
+              value = BuildConfig.APPLICATION_ID,
+            )
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_device_os),
+              value =
+                stringResource(
+                  R.string.whats_new_device_os_value,
+                  Build.VERSION.RELEASE ?: "?",
+                  Build.VERSION.SDK_INT,
+                ),
+            )
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_compat),
+              value = stringResource(R.string.whats_new_info_compat_value),
+            )
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_source),
+              value = stringResource(R.string.whats_new_info_source_value),
+            )
+            VersionInfoRow(
+              label = stringResource(R.string.whats_new_info_server),
+              value = OneStreamDefaults.DEFAULT_SERVER_URL.removePrefix("https://"),
+            )
+          }
+        }
+
+        item(key = "release_history_header") {
+          Text(
+            text = stringResource(R.string.whats_new_release_history_title),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+          )
+        }
+
         itemsIndexed(OneStreamVersionHistory, key = { _, item -> item.version }) { index, entry ->
           val isLatest = index == 0
           Column(
@@ -191,11 +342,29 @@ internal fun WhatsNewDialog(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Text(
-                text = entry.version,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-              )
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = entry.version,
+                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Box(
+                  modifier =
+                    Modifier.clip(pillShape)
+                      .border(1.dp, mono.border, pillShape)
+                      .padding(horizontal = 6.dp, vertical = 1.dp),
+                ) {
+                  Text(
+                    text = stringResource(R.string.whats_new_build_badge, entry.buildCode),
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                  )
+                }
+              }
               if (isLatest) {
                 Box(
                   modifier =
@@ -261,4 +430,31 @@ internal fun WhatsNewDialog(
       }
     },
   )
+}
+
+@Composable
+private fun VersionInfoRow(
+  label: String,
+  value: String,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+      text = value,
+      style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+      color = MaterialTheme.colorScheme.onSurface,
+      textAlign = TextAlign.End,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.padding(start = 12.dp),
+    )
+  }
 }

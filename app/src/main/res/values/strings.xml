@@ -100,15 +100,37 @@
         <item>Centered glass OneStream adaptive launcher icon</item>
         <item>Hidden Matrix &amp; Apple-style hello surprise (tap the OneStream logo 3 times)</item>
     </string-array>
-    <string name="easter_egg_status_init">INITIALIZING SYSTEM…</string>
-    <string name="easter_egg_status_link">CONNECTION ESTABLISHED</string>
+    <string name="easter_egg_ceo_name">Tom Shea</string>
+    <string name="easter_egg_ceo_role">CEO &amp; Co-Founder, OneStream</string>
+    <string name="easter_egg_boyd_desc">Boyd — Trusted Innovation Logo</string>
+    <string name="easter_egg_developer_eyebrow">APP DEVELOPER</string>
+    <string name="easter_egg_developer_name">Kishore Kumar Sekar</string>
+    <string name="easter_egg_developer_photo_desc">Tap to view developer photo</string>
+    <string name="easter_egg_tap_photo_hint">Tap photo for a random reveal</string>
+    <string name="easter_egg_photo_replay">Randomize</string>
+    <string name="easter_egg_linkedin_display">linkedin.com/in/kishorekumarsekar</string>
+    <string name="easter_egg_linkedin_url">https://www.linkedin.com/in/kishorekumarsekar</string>
     <string name="easter_egg_hello_word">hello</string>
     <string name="easter_egg_subtitle">OneStream Mobile  •  v%1$s</string>
-    <string name="easter_egg_tap_close">Tap anywhere to close</string>
+    <string name="easter_egg_close">Close</string>
     <string name="easter_egg_replay">Replay</string>
     <string name="menu_whats_new">What\'s New</string>
     <string name="whats_new_dialog_title">What\'s New</string>
     <string name="whats_new_dialog_subtitle">Newest updates appear at the top</string>
     <string name="whats_new_latest_badge">LATEST</string>
     <string name="whats_new_close_btn">Close</string>
+    <string name="whats_new_version_info_title">Version Information</string>
+    <string name="whats_new_info_version">Version</string>
+    <string name="whats_new_info_build">Build</string>
+    <string name="whats_new_info_package">Package</string>
+    <string name="whats_new_info_device_os">Device OS</string>
+    <string name="whats_new_info_compat">Supported</string>
+    <string name="whats_new_info_compat_value">Android 8.0+ (API 26–35)</string>
+    <string name="whats_new_info_source">Update Source</string>
+    <string name="whats_new_info_source_value">GitHub Releases</string>
+    <string name="whats_new_info_server">Default Server</string>
+    <string name="whats_new_release_history_title">All Releases</string>
+    <string name="whats_new_build_badge">Build %1$d</string>
+    <string name="whats_new_device_os_value">Android %1$s (API %2$d)</string>
+    <string name="whats_new_version_count">%1$d versions</string>
 </resources>
