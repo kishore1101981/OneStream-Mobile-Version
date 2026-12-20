@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -83,6 +84,7 @@ internal fun OneStreamWorkspaceScreen(
   snackbarHostState: SnackbarHostState,
   onVersionClick: () -> Unit,
   onBrandTripleTap: () -> Unit = {},
+  onOpenWhatsNew: () -> Unit = {},
   onLogoff: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -523,6 +525,22 @@ internal fun OneStreamWorkspaceScreen(
                 }
 
                 HorizontalDivider()
+
+                DropdownMenuItem(
+                  text = { Text(stringResource(R.string.menu_whats_new), fontWeight = FontWeight.Medium) },
+                  leadingIcon = {
+                    Icon(
+                      imageVector = Icons.Filled.Info,
+                      contentDescription = null,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  },
+                  onClick = {
+                    showOptionsMenu = false
+                    onOpenWhatsNew()
+                  },
+                  modifier = Modifier.testTag("whats_new_menu_item"),
+                )
 
                 DropdownMenuItem(
                   text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },

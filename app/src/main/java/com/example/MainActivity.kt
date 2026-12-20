@@ -100,6 +100,7 @@ fun OneStreamApp(
   var totalUpdateBytes by remember { mutableLongStateOf(-1L) }
   var updateDownloadError by remember { mutableStateOf<String?>(null) }
   var showEasterEgg by remember { mutableStateOf(false) }
+  var showWhatsNewDialog by remember { mutableStateOf(false) }
 
   fun disposePreloadedWebView() {
     preloadedWebView?.let { wv ->
@@ -336,6 +337,7 @@ fun OneStreamApp(
         onLogoffClick = disconnectVpnAndExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onBrandTripleTap = { showEasterEgg = true },
+        onOpenWhatsNew = { showWhatsNewDialog = true },
       )
     } else {
       OneStreamWorkspaceScreen(
@@ -346,6 +348,7 @@ fun OneStreamApp(
         snackbarHostState = snackbarHostState,
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onBrandTripleTap = { showEasterEgg = true },
+        onOpenWhatsNew = { showWhatsNewDialog = true },
         onLogoff = disconnectVpnAndExit,
       )
     }
@@ -428,6 +431,13 @@ fun OneStreamApp(
           onBrandTripleTap = { showEasterEgg = true },
         )
       }
+    }
+
+    if (showWhatsNewDialog) {
+      WhatsNewDialog(
+        installedVersion = installedVersion,
+        onDismiss = { showWhatsNewDialog = false },
+      )
     }
 
     if (showEasterEgg) {

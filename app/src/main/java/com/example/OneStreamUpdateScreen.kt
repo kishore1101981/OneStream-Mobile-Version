@@ -82,7 +82,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -164,10 +163,15 @@ internal fun FullScreenUpdatePage(
     )
   val progressPercent = (animatedFraction * 100f).toInt().coerceIn(0, 100)
 
-  val curatedHighlights = stringArrayResource(R.array.update_whats_new_highlights).toList()
   val releaseBullets =
     remember(update.releaseNotes) {
       parseReleaseNotes(update.releaseNotes)
+    }
+  val curatedHighlights =
+    remember {
+      OneStreamVersionHistory.flatMap { entry ->
+        entry.changes.map { change -> "${entry.version}: $change" }
+      }
     }
 
   val activeStage =

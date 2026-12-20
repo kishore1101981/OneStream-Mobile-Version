@@ -103,6 +103,7 @@ internal fun LogonScreen(
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
   onBrandTripleTap: () -> Unit = {},
+  onOpenWhatsNew: () -> Unit = {},
 ) {
   BackHandler(onBack = onLogoffClick)
 
@@ -135,6 +136,22 @@ internal fun LogonScreen(
                   onDismissRequest = { showMoreMenu = false },
                   containerColor = mono.menuSurface,
                 ) {
+                  DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_whats_new), fontWeight = FontWeight.Medium) },
+                    leadingIcon = {
+                      Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                      )
+                    },
+                    onClick = {
+                      showMoreMenu = false
+                      onOpenWhatsNew()
+                    },
+                    modifier = Modifier.testTag("whats_new_menu_item"),
+                  )
+                  HorizontalDivider()
                   DropdownMenuItem(
                     text = { Text(stringResource(R.string.menu_check_updates, installedVersion)) },
                     leadingIcon = {
@@ -517,7 +534,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.58",
+      installedVersion = "1.0.59",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
