@@ -44,6 +44,29 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.64",
+      buildCode = 64,
+      title = "Top-Right Easter Egg Icons & Cleaner Photo View",
+      changes =
+        listOf(
+          "Moved Close and Replay controls to vertical icon buttons at the top right so nothing touches the bottom of the screen",
+          "Removed the animation style name label displayed above the developer photo",
+          "Closing from the developer photo viewer now exits the easter egg straight back to the main window",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.63",
+      buildCode = 63,
+      title = "Two-Page Easter Egg, Direct Installer & Fixes",
+      changes =
+        listOf(
+          "Separated the easter egg into two dedicated pages: CEO/Boyd Greeting and App Developer, with pinned bottom navigation so Close is always fully visible",
+          "Slowed down all 6 random developer photo reveal animations for smoother viewing",
+          "Fixed the literal \"null\" bullet appearing under What's New when GitHub release notes are empty",
+          "Shows the app installer icon and opens the Android Package Installer directly after the completion flash",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.62",
       buildCode = 62,
       title = "Developer Avatar & Random Photo Animations",

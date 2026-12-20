@@ -405,7 +405,6 @@ fun OneStreamApp(
                 GitHubUpdater.launchApkInstaller(
                   context = context,
                   apkFile = apkFile,
-                  chooserTitle = context.getString(R.string.update_installer_chooser_title),
                 )
               }.onFailure { err ->
                 scope.launch {

@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -129,6 +130,7 @@ internal fun FullScreenUpdatePage(
 
   val flashAnim = remember { Animatable(0f) }
   var hasPlayedFlash by remember(update.tagName) { mutableStateOf(false) }
+  var hasAutoLaunchedInstaller by remember(update.tagName) { mutableStateOf(false) }
 
   LaunchedEffect(isDownloadComplete) {
     if (isDownloadComplete && !hasPlayedFlash) {
@@ -138,8 +140,13 @@ internal fun FullScreenUpdatePage(
         targetValue = 1f,
         animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
       )
+      if (!hasAutoLaunchedInstaller) {
+        hasAutoLaunchedInstaller = true
+        onInstallClick()
+      }
     } else if (!isDownloadComplete) {
       hasPlayedFlash = false
+      hasAutoLaunchedInstaller = false
       flashAnim.snapTo(0f)
     }
   }
@@ -266,13 +273,13 @@ internal fun FullScreenUpdatePage(
                     }
                     isDownloadComplete -> {
                       Icon(
-                        imageVector = Icons.Filled.CheckCircle,
+                        painter = painterResource(id = R.drawable.ic_system_update),
                         contentDescription = null,
                         modifier = Modifier.size(19.dp),
                       )
                       Spacer(modifier = Modifier.width(8.dp))
                       Text(
-                        text = stringResource(R.string.update_cta_choose_installer),
+                        text = stringResource(R.string.update_cta_install_now),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                       )
                     }
@@ -1091,7 +1098,11 @@ private fun parseReleaseNotes(rawNotes: String): List<String> {
         .replace("`", "")
         .trim()
     }
-    .filter { it.isNotBlank() && !it.startsWith("---") }
+    .filter {
+      it.isNotBlank() &&
+        !it.startsWith("---") &&
+        !it.equals("null", ignoreCase = true)
+    }
     .take(12)
     .toList()
 }

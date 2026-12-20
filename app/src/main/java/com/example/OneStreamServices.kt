@@ -289,23 +289,27 @@ object GitHubUpdater {
 
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         val json = JSONObject(body)
-        val tagName = json.optString("tag_name", "").trim()
+        fun JSONObject.optCleanString(key: String): String =
+          if (isNull(key)) ""
+          else optString(key, "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
+
+        val tagName = json.optCleanString("tag_name")
 
         if (!isRemoteNewer(tagName, installedVersion)) {
           return@withContext UpdateCheckOutcome.UpToDate
         }
 
-        val releaseNotes = json.optString("body", "").trim()
-        val publishedRaw = json.optString("published_at", "").trim()
+        val releaseNotes = json.optCleanString("body")
+        val publishedRaw = json.optCleanString("published_at")
         val publishedDate = publishedRaw.substringBefore('T').takeIf { it.isNotBlank() }.orEmpty()
-        val releasePageUrl = json.optString("html_url", "").trim()
+        val releasePageUrl = json.optCleanString("html_url")
 
         val assets = json.optJSONArray("assets")
         if (assets != null) {
           for (i in 0 until assets.length()) {
             val asset = assets.getJSONObject(i)
-            val name = asset.optString("name", "")
-            val downloadUrl = asset.optString("browser_download_url", "")
+            val name = asset.optCleanString("name")
+            val downloadUrl = asset.optCleanString("browser_download_url")
             val sizeBytes = asset.optLong("size", -1L)
             if (name.endsWith(".apk", ignoreCase = true) && downloadUrl.isNotBlank()) {
               return@withContext UpdateCheckOutcome.UpdateAvailable(

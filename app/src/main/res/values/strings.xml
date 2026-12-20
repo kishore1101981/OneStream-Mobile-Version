@@ -78,6 +78,7 @@
     <string name="update_cta_retry">Retry update</string>
     <string name="update_cta_downloading">Downloading…</string>
     <string name="update_cta_choose_installer">Choose Installer &amp; Install</string>
+    <string name="update_cta_install_now">Install Update</string>
     <string name="update_installer_chooser_title">Install OneStream update with</string>
     <string name="update_installer_launch_failed">Unable to open package installer: %1$s</string>
     <string name="update_cta_not_now">Not now</string>
@@ -114,6 +115,10 @@
     <string name="easter_egg_subtitle">OneStream Mobile  •  v%1$s</string>
     <string name="easter_egg_close">Close</string>
     <string name="easter_egg_replay">Replay</string>
+    <string name="easter_egg_page_ceo">LEADERSHIP</string>
+    <string name="easter_egg_page_boyd">BOYD CORPORATION</string>
+    <string name="easter_egg_view_developer">App Developer</string>
+    <string name="easter_egg_back_to_greeting">Back to Greeting</string>
     <string name="menu_whats_new">What\'s New</string>
     <string name="whats_new_dialog_title">What\'s New</string>
     <string name="whats_new_dialog_subtitle">Newest updates appear at the top</string>
