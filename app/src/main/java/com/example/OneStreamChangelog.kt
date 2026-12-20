@@ -44,6 +44,16 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.67",
+      buildCode = 67,
+      title = "Major App Size Optimization",
+      changes =
+        listOf(
+          "Converted all 12 AI developer portrait scenes, the main avatar, CEO portrait, Boyd logo, and glass icon to full-resolution WebP (11.4 MB → 1.3 MB)",
+          "Kept 100% original image dimensions, crisp alpha transparency, and all animations untouched",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.66",
       buildCode = 66,
       title = "Developer Shades & Eyewear Collection",
