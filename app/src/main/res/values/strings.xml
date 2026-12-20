@@ -86,4 +86,24 @@
     <string name="update_downloaded_stats">%1$.1f MB of %2$.1f MB</string>
     <string name="update_current_to_new">v%1$s  →  %2$s</string>
     <string name="update_progress_percent">%1$d%%</string>
+    <string name="update_whats_new_build_header">Version highlights</string>
+    <string-array name="update_whats_new_highlights">
+        <item>Full black-and-white OneStream desktop-inspired interface with charcoal top bar and crisp white canvas</item>
+        <item>Removed multi-theme picker for a unified, distraction-free monochrome look</item>
+        <item>Full-screen upgrade experience with Google-themed gradient spiral ring and linear progress bar</item>
+        <item>Full-screen flash celebration animation with expanding ripples when update download finishes</item>
+        <item>Android Package Installer chooser selector after download completes</item>
+        <item>Cache-busted semver update checks with live APK size, publish date, and release notes</item>
+        <item>One-tap Cisco Secure Client VPN connect with automatic resume on return</item>
+        <item>Auto VPN disconnect when pressing Disconnect, Logoff, or exiting the app</item>
+        <item>DNS pre-warming and auto-retry for reliable Microsoft SSO logon</item>
+        <item>Centered glass OneStream adaptive launcher icon</item>
+        <item>Hidden Matrix &amp; Apple-style hello surprise (tap the OneStream logo 3 times)</item>
+    </string-array>
+    <string name="easter_egg_status_init">INITIALIZING SYSTEM…</string>
+    <string name="easter_egg_status_link">CONNECTION ESTABLISHED</string>
+    <string name="easter_egg_hello_word">hello</string>
+    <string name="easter_egg_subtitle">OneStream Mobile  •  v%1$s</string>
+    <string name="easter_egg_tap_close">Tap anywhere to close</string>
+    <string name="easter_egg_replay">Replay</string>
 </resources>

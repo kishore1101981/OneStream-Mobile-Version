@@ -102,6 +102,7 @@ internal fun LogonScreen(
   onLogonClick: () -> Unit,
   onLogoffClick: () -> Unit,
   onVersionClick: () -> Unit,
+  onBrandTripleTap: () -> Unit = {},
 ) {
   BackHandler(onBack = onLogoffClick)
 
@@ -122,6 +123,7 @@ internal fun LogonScreen(
             subtitle = null,
             showVersionPill = true,
             onVersionClick = onVersionClick,
+            onBrandTripleTap = onBrandTripleTap,
             extraActions = {
               Box {
                 GlassEllipsesButton(
@@ -515,7 +517,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.57",
+      installedVersion = "1.0.58",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,

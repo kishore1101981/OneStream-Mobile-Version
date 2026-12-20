@@ -99,6 +99,7 @@ fun OneStreamApp(
   var downloadedBytes by remember { mutableLongStateOf(0L) }
   var totalUpdateBytes by remember { mutableLongStateOf(-1L) }
   var updateDownloadError by remember { mutableStateOf<String?>(null) }
+  var showEasterEgg by remember { mutableStateOf(false) }
 
   fun disposePreloadedWebView() {
     preloadedWebView?.let { wv ->
@@ -334,6 +335,7 @@ fun OneStreamApp(
         onLogonClick = onLogonClick,
         onLogoffClick = disconnectVpnAndExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
+        onBrandTripleTap = { showEasterEgg = true },
       )
     } else {
       OneStreamWorkspaceScreen(
@@ -343,6 +345,7 @@ fun OneStreamApp(
         onConsumePreloadedWebView = { preloadedWebView = null },
         snackbarHostState = snackbarHostState,
         onVersionClick = { checkUpdates(manualTrigger = true) },
+        onBrandTripleTap = { showEasterEgg = true },
         onLogoff = disconnectVpnAndExit,
       )
     }
@@ -422,8 +425,16 @@ fun OneStreamApp(
             downloadedApkFile = null
             availableUpdate = null
           },
+          onBrandTripleTap = { showEasterEgg = true },
         )
       }
+    }
+
+    if (showEasterEgg) {
+      MatrixHelloEasterEggDialog(
+        installedVersion = installedVersion,
+        onDismiss = { showEasterEgg = false },
+      )
     }
   }
 }

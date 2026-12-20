@@ -82,6 +82,7 @@ internal fun OneStreamWorkspaceScreen(
   onConsumePreloadedWebView: () -> Unit,
   snackbarHostState: SnackbarHostState,
   onVersionClick: () -> Unit,
+  onBrandTripleTap: () -> Unit = {},
   onLogoff: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -431,6 +432,7 @@ internal fun OneStreamWorkspaceScreen(
           showVersionPill = false,
           onVersionClick = onVersionClick,
           onBackClick = if (webViewStack.size > 1) closeTopPopup else null,
+          onBrandTripleTap = onBrandTripleTap,
           extraActions = {
             GlassIconButton(
               onClick = performLogoff,

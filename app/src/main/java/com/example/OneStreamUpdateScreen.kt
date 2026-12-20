@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +118,7 @@ internal fun FullScreenUpdatePage(
   onInstallClick: () -> Unit,
   onBrowserClick: () -> Unit,
   onDismiss: () -> Unit,
+  onBrandTripleTap: () -> Unit = {},
 ) {
   val hostView = LocalView.current
   DisposableEffect(isDownloadingUpdate) {
@@ -162,10 +164,10 @@ internal fun FullScreenUpdatePage(
     )
   val progressPercent = (animatedFraction * 100f).toInt().coerceIn(0, 100)
 
-  val fallbackNote = stringResource(R.string.update_whats_new_fallback)
+  val curatedHighlights = stringArrayResource(R.array.update_whats_new_highlights).toList()
   val releaseBullets =
-    remember(update.releaseNotes, fallbackNote) {
-      parseReleaseNotes(update.releaseNotes).ifEmpty { listOf(fallbackNote) }
+    remember(update.releaseNotes) {
+      parseReleaseNotes(update.releaseNotes)
     }
 
   val activeStage =
@@ -205,6 +207,7 @@ internal fun FullScreenUpdatePage(
             subtitle = stringResource(R.string.update_screen_eyebrow),
             showVersionPill = false,
             onVersionClick = {},
+            onBrandTripleTap = onBrandTripleTap,
           )
         },
         bottomBar = {
@@ -551,7 +554,7 @@ internal fun FullScreenUpdatePage(
               }
             }
 
-            // What's new card
+            // What's new card (shows GitHub release notes + full curated version changes)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
               Column(
                 modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -563,8 +566,38 @@ internal fun FullScreenUpdatePage(
                   color = MaterialTheme.colorScheme.onSurface,
                 )
                 HorizontalDivider(color = mono.borderSubtle)
+                if (releaseBullets.isNotEmpty()) {
+                  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    releaseBullets.forEach { bullet ->
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                      ) {
+                        Box(
+                          modifier =
+                            Modifier.padding(top = 7.dp)
+                              .size(5.dp)
+                              .clip(CircleShape)
+                              .background(GoogleBlue)
+                        )
+                        Text(
+                          text = bullet,
+                          style = MaterialTheme.typography.bodyMedium,
+                          color = MaterialTheme.colorScheme.onSurface,
+                        )
+                      }
+                    }
+                  }
+                  HorizontalDivider(color = mono.borderSubtle)
+                  Text(
+                    text = stringResource(R.string.update_whats_new_build_header),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                  releaseBullets.forEach { bullet ->
+                  curatedHighlights.forEach { bullet ->
                     Row(
                       modifier = Modifier.fillMaxWidth(),
                       verticalAlignment = Alignment.Top,
