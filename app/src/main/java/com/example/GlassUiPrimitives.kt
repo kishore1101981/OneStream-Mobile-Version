@@ -20,11 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -196,7 +196,7 @@ internal fun OneStreamTopBar(
   var lastBrandTapMs by remember { mutableLongStateOf(0L) }
   val brandInteraction = remember { MutableInteractionSource() }
   Column {
-    TopAppBar(
+    CenterAlignedTopAppBar(
       colors =
         TopAppBarDefaults.topAppBarColors(
           containerColor = mono.topBar,
@@ -244,36 +244,73 @@ internal fun OneStreamTopBar(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          OneStreamGlassLogo(size = 30.dp, cornerRadius = 7.dp)
-          Column(verticalArrangement = Arrangement.Center) {
+          OneStreamGlassLogo(size = 32.dp, cornerRadius = 8.dp)
+          Column(
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Center,
+          ) {
             Text(
               text = stringResource(R.string.app_bar_title),
               fontWeight = FontWeight.Medium,
               fontSize = 18.sp,
               letterSpacing = 0.2.sp,
+              lineHeight = 20.sp,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
-              Text(
-                text = subtitle,
-                color = TopBarContent.copy(alpha = 0.72f),
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
+            val metaText =
+              when {
+                showVersionPill && !subtitle.isNullOrBlank() -> "v$installedVersion • $subtitle"
+                showVersionPill -> "v$installedVersion"
+                !subtitle.isNullOrBlank() -> subtitle
+                else -> null
+              }
+            if (metaText != null) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                if (showVersionPill) {
+                  Box(
+                    modifier =
+                      Modifier.clip(RoundedCornerShape(3.dp))
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(
+                          width = 0.5.dp,
+                          color = Color.White.copy(alpha = 0.34f),
+                          shape = RoundedCornerShape(3.dp),
+                        )
+                        .clickable(onClick = onVersionClick)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                        .testTag("version_pill"),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text(
+                      text = "v$installedVersion",
+                      color = TopBarContent,
+                      fontSize = 10.sp,
+                      fontWeight = FontWeight.SemiBold,
+                      lineHeight = 12.sp,
+                      maxLines = 1,
+                    )
+                  }
+                }
+                if (!subtitle.isNullOrBlank()) {
+                  Text(
+                    text = subtitle,
+                    color = TopBarContent.copy(alpha = 0.72f),
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
             }
           }
         }
       },
       actions = {
-        if (showVersionPill) {
-          GlassPill(
-            text = "v$installedVersion",
-            onClick = onVersionClick,
-            modifier = Modifier.padding(end = 2.dp).testTag("version_pill"),
-          )
-        }
         extraActions()
       },
     )

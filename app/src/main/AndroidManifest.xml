@@ -8,6 +8,14 @@
     <queries>
         <package android:name="com.cisco.anyconnect.vpn.android.avf" />
         <package android:name="com.paloaltonetworks.globalprotect" />
+        <package android:name="com.fortinet.forticlient_vpn" />
+        <package android:name="com.fortinet.forticlient" />
+        <package android:name="zscaler.com.zscaler" />
+        <package android:name="net.pulsesecure.pulsesecure" />
+        <package android:name="com.checkpoint.VPN" />
+        <package android:name="net.openvpn.openvpn" />
+        <package android:name="com.wireguard.android" />
+        <package android:name="com.tailscale.ipn" />
         <package android:name="com.android.vending" />
         <intent>
             <action android:name="android.intent.action.VIEW" />

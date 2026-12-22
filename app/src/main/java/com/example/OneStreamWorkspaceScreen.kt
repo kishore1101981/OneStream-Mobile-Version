@@ -54,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,6 +116,7 @@ internal fun OneStreamWorkspaceScreen(
     }
 
   val webViewStack = remember(targetUrl) { mutableStateListOf<WebView>() }
+  var renderCrashCount by remember(targetUrl) { mutableIntStateOf(0) }
 
   lateinit var attachClients: (WebView) -> WebView
   lateinit var createConfiguredWebView: (Boolean) -> WebView
@@ -204,12 +206,27 @@ internal fun OneStreamWorkspaceScreen(
           ): Boolean {
             if (view != null) {
               val index = webViewStack.indexOf(view)
-              val currentUrl = view.url ?: targetUrl
-              view.destroy()
+              val savedUrl = runCatching { view.url }.getOrNull()?.takeIf { it.isNotBlank() } ?: targetUrl
+              val canAutoRecover = renderCrashCount < 2
               if (index >= 0) {
-                val replacement = createConfiguredWebView(isDesktopMode)
-                webViewStack[index] = replacement
-                replacement.loadUrl(currentUrl)
+                webViewStack.removeAt(index)
+              }
+              view.post {
+                OneStreamWebConfig.safeDestroy(view)
+                if (canAutoRecover && index >= 0) {
+                  renderCrashCount += 1
+                  isPageLoading = true
+                  hasCompletedInitialLoad = false
+                  loadErrorMessage = null
+                  val replacement = createConfiguredWebView(isDesktopMode)
+                  val safeIndex = index.coerceIn(0, webViewStack.size)
+                  webViewStack.add(safeIndex, replacement)
+                  replacement.loadUrl(savedUrl)
+                } else if (index >= 0) {
+                  isPageLoading = false
+                  hasCompletedInitialLoad = true
+                  loadErrorMessage = context.getString(R.string.workspace_renderer_crashed)
+                }
               }
             }
             return true
@@ -379,16 +396,14 @@ internal fun OneStreamWorkspaceScreen(
   val closeTopPopup: () -> Unit = {
     if (webViewStack.size > 1) {
       val top = webViewStack.removeAt(webViewStack.lastIndex)
-      top.stopLoading()
-      top.destroy()
+      OneStreamWebConfig.safeDestroy(top)
     }
   }
 
   val performLogoff: () -> Unit = {
     OneStreamWebConfig.clearAllSessionData(webViewStack.toList())
     webViewStack.toList().forEach { view ->
-      view.stopLoading()
-      view.destroy()
+      OneStreamWebConfig.safeDestroy(view)
     }
     webViewStack.clear()
     onLogoff()
@@ -397,8 +412,7 @@ internal fun OneStreamWorkspaceScreen(
   DisposableEffect(targetUrl) {
     onDispose {
       webViewStack.toList().forEach { view ->
-        view.stopLoading()
-        view.destroy()
+        OneStreamWebConfig.safeDestroy(view)
       }
       webViewStack.clear()
     }
@@ -641,10 +655,18 @@ internal fun OneStreamWorkspaceScreen(
                     Button(
                       onClick = {
                         autoRetryCount = 0
+                        renderCrashCount = 0
                         isScheduledRetryPending = false
                         loadErrorMessage = null
                         hasCompletedInitialLoad = false
-                        currentWebView?.reload()
+                        val active = currentWebView
+                        if (active != null) {
+                          active.reload()
+                        } else {
+                          val replacement = createConfiguredWebView(isDesktopMode)
+                          webViewStack.add(replacement)
+                          replacement.loadUrl(targetUrl)
+                        }
                       }
                     ) {
                       Text(stringResource(R.string.workspace_retry_btn))

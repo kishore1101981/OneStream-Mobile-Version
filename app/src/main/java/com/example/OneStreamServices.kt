@@ -115,16 +115,53 @@ enum class VpnClient(
   val packageName: String,
   val labelRes: Int,
   val vendorRes: Int,
+  val alternatePackages: List<String> = emptyList(),
 ) {
+  GLOBAL_PROTECT(
+    packageName = OneStreamDefaults.GLOBAL_PROTECT_PACKAGE_NAME,
+    labelRes = R.string.vpn_client_globalprotect,
+    vendorRes = R.string.vpn_client_globalprotect_vendor,
+  ),
   CISCO(
     packageName = OneStreamDefaults.CISCO_PACKAGE_NAME,
     labelRes = R.string.vpn_client_cisco,
     vendorRes = R.string.vpn_client_cisco_vendor,
   ),
-  GLOBAL_PROTECT(
-    packageName = OneStreamDefaults.GLOBAL_PROTECT_PACKAGE_NAME,
-    labelRes = R.string.vpn_client_globalprotect,
-    vendorRes = R.string.vpn_client_globalprotect_vendor,
+  FORTICLIENT(
+    packageName = "com.fortinet.forticlient_vpn",
+    labelRes = R.string.vpn_client_forticlient,
+    vendorRes = R.string.vpn_client_forticlient_vendor,
+    alternatePackages = listOf("com.fortinet.forticlient", "com.fortinet.forticlient.lite"),
+  ),
+  ZSCALER(
+    packageName = "zscaler.com.zscaler",
+    labelRes = R.string.vpn_client_zscaler,
+    vendorRes = R.string.vpn_client_zscaler_vendor,
+  ),
+  IVANTI(
+    packageName = "net.pulsesecure.pulsesecure",
+    labelRes = R.string.vpn_client_ivanti,
+    vendorRes = R.string.vpn_client_ivanti_vendor,
+  ),
+  CHECKPOINT(
+    packageName = "com.checkpoint.VPN",
+    labelRes = R.string.vpn_client_checkpoint,
+    vendorRes = R.string.vpn_client_checkpoint_vendor,
+  ),
+  OPENVPN(
+    packageName = "net.openvpn.openvpn",
+    labelRes = R.string.vpn_client_openvpn,
+    vendorRes = R.string.vpn_client_openvpn_vendor,
+  ),
+  WIREGUARD(
+    packageName = "com.wireguard.android",
+    labelRes = R.string.vpn_client_wireguard,
+    vendorRes = R.string.vpn_client_wireguard_vendor,
+  ),
+  TAILSCALE(
+    packageName = "com.tailscale.ipn",
+    labelRes = R.string.vpn_client_tailscale,
+    vendorRes = R.string.vpn_client_tailscale_vendor,
   ),
 }
 
@@ -143,8 +180,19 @@ object VpnHelper {
     }
   }
 
+  fun resolveLaunchIntent(context: Context, client: VpnClient): Intent? {
+    val pm = context.packageManager
+    val primary = pm.getLaunchIntentForPackage(client.packageName)
+    if (primary != null) return primary
+    for (altPkg in client.alternatePackages) {
+      val altIntent = pm.getLaunchIntentForPackage(altPkg)
+      if (altIntent != null) return altIntent
+    }
+    return null
+  }
+
   fun isClientInstalled(context: Context, client: VpnClient): Boolean {
-    return context.packageManager.getLaunchIntentForPackage(client.packageName) != null
+    return resolveLaunchIntent(context, client) != null
   }
 
   fun checkVpnStatus(
@@ -154,7 +202,7 @@ object VpnHelper {
     if (isVpnConnected(context)) {
       return VpnCheckResult.Connected
     }
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(client.packageName)
+    val launchIntent = resolveLaunchIntent(context, client)
     return if (launchIntent != null) {
       VpnCheckResult.LaunchRequired(launchIntent, client)
     } else {

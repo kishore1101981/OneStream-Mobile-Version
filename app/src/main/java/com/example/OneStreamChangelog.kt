@@ -44,6 +44,27 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.72",
+      buildCode = 72,
+      title = "Centered Brand Header with Version Badge",
+      changes =
+        listOf(
+          "Centered the OneStream app icon and title in the top bar with the version badge displayed right beneath the app name",
+          "Kept the three-dot ellipses menu pinned neatly on the right side",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.71",
+      buildCode = 71,
+      title = "Enterprise VPN Page & WebView Crash Fix",
+      changes =
+        listOf(
+          "Fixed Chromium WebView renderer process crash (code -1) by adding onRenderProcessGone handling to the warmup WebView, safe detach-before-destroy teardown, renderer priority policy, and capped auto-recovery",
+          "Clicking Connect now opens a dedicated full-screen VPN Connection page listing installed and widely used corporate VPNs (GlobalProtect, Cisco Secure Client, FortiClient, Zscaler, Ivanti/Pulse Secure, Check Point Capsule, OpenVPN Connect, WireGuard, and Tailscale)",
+          "Includes direct Connect Without VPN option, Open Android VPN Settings, and automatic Google Play Store redirect when any selected VPN app is not installed",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.70",
       buildCode = 70,
       title = "Universal VPN Flow & Android VPN Settings",

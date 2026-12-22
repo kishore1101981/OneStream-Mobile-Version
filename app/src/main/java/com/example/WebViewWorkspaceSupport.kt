@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
@@ -57,6 +58,8 @@ object OneStreamWebConfig {
       }
     }
 
+    webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+
     webView.settings.apply {
       javaScriptEnabled = true
       domStorageEnabled = true
@@ -94,6 +97,17 @@ object OneStreamWebConfig {
       view.clearCache(true)
       view.clearHistory()
       view.clearFormData()
+    }
+  }
+
+  fun safeDestroy(webView: WebView?) {
+    if (webView == null) return
+    runCatching {
+      (webView.parent as? ViewGroup)?.removeView(webView)
+      webView.stopLoading()
+      webView.onPause()
+      webView.clearHistory()
+      webView.destroy()
     }
   }
 }

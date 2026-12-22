@@ -8,6 +8,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Bundle
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -101,9 +102,7 @@ fun OneStreamApp(
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
   var selectedVpnClient by remember(context) { mutableStateOf(OneStreamDefaults.getLastVpnClient(context)) }
-  var showVpnPickerDialog by remember { mutableStateOf(false) }
-  var showUnreachableVpnHint by remember { mutableStateOf(false) }
-  var installDialogClient by remember { mutableStateOf<VpnClient?>(null) }
+  var showVpnConnectPage by remember { mutableStateOf(false) }
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
   var downloadedApkFile by remember { mutableStateOf<File?>(null) }
@@ -150,11 +149,9 @@ fun OneStreamApp(
   }
 
   fun disposePreloadedWebView() {
-    preloadedWebView?.let { wv ->
-      wv.stopLoading()
-      wv.destroy()
-    }
+    val existing = preloadedWebView
     preloadedWebView = null
+    OneStreamWebConfig.safeDestroy(existing)
   }
 
   fun warmUpWorkspaceWebView(normalizedUrl: String) {
@@ -175,11 +172,22 @@ fun OneStreamApp(
                 error: WebResourceError?,
               ) {
                 if (request?.isForMainFrame == true && preloadedWebView === view) {
-                  // Discard broken warmup WebView so Logon starts clean once VPN DNS settles
+                  // Discard broken warmup WebView asynchronously so Logon starts clean
                   preloadedWebView = null
-                  view?.stopLoading()
-                  view?.destroy()
+                  view?.post { OneStreamWebConfig.safeDestroy(view) }
                 }
+              }
+
+              override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?,
+              ): Boolean {
+                // Prevent host app termination if Chromium kills the background warmup renderer
+                if (preloadedWebView === view) {
+                  preloadedWebView = null
+                }
+                view?.post { OneStreamWebConfig.safeDestroy(view) }
+                return true
               }
             }
           loadUrl(normalizedUrl)
@@ -230,7 +238,7 @@ fun OneStreamApp(
           )
           savedServers = OneStreamDefaults.getSavedServers(context)
           isConnected = true
-          showUnreachableVpnHint = false
+          showVpnConnectPage = false
           warmUpWorkspaceWebView(reachability.normalizedUrl)
           statusBanner =
             StatusBanner(
@@ -249,8 +257,7 @@ fun OneStreamApp(
               StatusKind.ERROR,
             )
           if (openPickerOnFailure) {
-            showUnreachableVpnHint = !vpnNow
-            showVpnPickerDialog = true
+            showVpnConnectPage = true
           }
         }
       }
@@ -308,34 +315,25 @@ fun OneStreamApp(
     }
   }
 
-  val launchOrPromptVpn: (VpnClient, Boolean) -> Unit = { client, forceLaunchApp ->
+  val launchOrPromptVpn: (VpnClient) -> Unit = { client ->
     selectedVpnClient = client
     OneStreamDefaults.saveLastVpnClient(context, client)
-    showVpnPickerDialog = false
-    val vpnNow = VpnHelper.isVpnConnected(context)
-    isVpnActive = vpnNow
-    if (vpnNow && !forceLaunchApp) {
-      performServerConnect(true)
+    val launchIntent = VpnHelper.resolveLaunchIntent(context, client)
+    val clientName = context.getString(client.labelRes)
+    if (launchIntent != null) {
+      pendingConnectAfterVpn = true
+      statusBanner =
+        StatusBanner(context.getString(R.string.status_vpn_required, clientName), StatusKind.ERROR)
+      context.startActivity(launchIntent)
     } else {
-      val launchIntent = context.packageManager.getLaunchIntentForPackage(client.packageName)
-      val clientName = context.getString(client.labelRes)
-      if (launchIntent != null) {
-        pendingConnectAfterVpn = true
-        statusBanner =
-          StatusBanner(context.getString(R.string.status_vpn_required, clientName), StatusKind.ERROR)
-        context.startActivity(launchIntent)
-      } else {
-        pendingConnectAfterVpn = false
-        installDialogClient = client
-        statusBanner =
-          StatusBanner(context.getString(R.string.vpn_dialog_title, clientName), StatusKind.ERROR)
-      }
+      pendingConnectAfterVpn = false
+      VpnHelper.openVpnInPlayStore(context, client)
     }
   }
 
   val onConnectClick: () -> Unit = {
     isVpnActive = VpnHelper.isVpnConnected(context)
-    performServerConnect(true)
+    showVpnConnectPage = true
   }
 
   val disconnectVpnAndExit: () -> Unit = {
@@ -420,40 +418,35 @@ fun OneStreamApp(
       }
     }
 
-    if (showVpnPickerDialog) {
+    AnimatedVisibility(
+      visible = showVpnConnectPage,
+      enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 12 },
+      exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 14 },
+    ) {
       val installedMap =
-        remember(showVpnPickerDialog, isVpnActive) {
+        remember(showVpnConnectPage, isVpnActive) {
           VpnClient.entries.associateWith { client -> VpnHelper.isClientInstalled(context, client) }
         }
-      VpnPickerDialog(
+      VpnConnectPage(
+        installedVersion = installedVersion,
+        serverUrl = OneStreamDefaults.normalizeServerUrl(serverInput),
         isVpnActive = isVpnActive,
-        showUnreachableHint = showUnreachableVpnHint,
+        isCheckingConnection = isCheckingConnection,
         lastSelectedClient = selectedVpnClient,
         installedMap = installedMap,
-        onConnectWithActiveVpn = {
-          showVpnPickerDialog = false
-          performServerConnect(true)
+        statusBanner = statusBanner,
+        onConnectDirectly = {
+          performServerConnect(false)
         },
-        onSelectClient = { client, forceLaunchApp ->
-          launchOrPromptVpn(client, forceLaunchApp)
+        onSelectClient = { client ->
+          launchOrPromptVpn(client)
         },
         onOpenVpnSettings = {
-          showVpnPickerDialog = false
           pendingConnectAfterVpn = true
           VpnHelper.openSystemVpnSettings(context)
         },
-        onDismiss = { showVpnPickerDialog = false },
-      )
-    }
-
-    installDialogClient?.let { client ->
-      VpnInstallDialog(
-        client = client,
-        onOpenPlayStore = {
-          installDialogClient = null
-          VpnHelper.openVpnInPlayStore(context, client)
-        },
-        onDismiss = { installDialogClient = null },
+        onBack = { showVpnConnectPage = false },
+        onBrandTripleTap = { showEasterEgg = true },
       )
     }
 
