@@ -18,11 +18,13 @@ import java.net.URL
 object OneStreamDefaults {
   const val DEFAULT_SERVER_URL = "https://boydcorp.onestreamcloud.com"
   const val CISCO_PACKAGE_NAME = "com.cisco.anyconnect.vpn.android.avf"
+  const val GLOBAL_PROTECT_PACKAGE_NAME = "com.paloaltonetworks.globalprotect"
   const val GITHUB_LATEST_RELEASE_URL =
     "https://api.github.com/repos/kishore1101981/OneStream-Mobile-Version/releases/latest"
   private const val PREFS_NAME = "onestream_mobile_prefs"
   private const val KEY_SAVED_SERVERS = "saved_servers"
   private const val KEY_LAST_SERVER = "last_server"
+  private const val KEY_LAST_VPN_CLIENT = "last_vpn_client"
 
   fun normalizeServerUrl(rawInput: String): String {
     val trimmed = rawInput.trim().ifBlank { DEFAULT_SERVER_URL }
@@ -78,6 +80,17 @@ object OneStreamDefaults {
       .apply()
   }
 
+  fun getLastVpnClient(context: Context): VpnClient {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val stored = prefs.getString(KEY_LAST_VPN_CLIENT, null)
+    return VpnClient.entries.firstOrNull { it.name == stored } ?: VpnClient.GLOBAL_PROTECT
+  }
+
+  fun saveLastVpnClient(context: Context, client: VpnClient) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().putString(KEY_LAST_VPN_CLIENT, client.name).apply()
+  }
+
   fun getAppVersionName(context: Context): String {
     return try {
       val info =
@@ -97,10 +110,27 @@ object OneStreamDefaults {
   }
 }
 
+enum class VpnClient(
+  val packageName: String,
+  val labelRes: Int,
+  val vendorRes: Int,
+) {
+  CISCO(
+    packageName = OneStreamDefaults.CISCO_PACKAGE_NAME,
+    labelRes = R.string.vpn_client_cisco,
+    vendorRes = R.string.vpn_client_cisco_vendor,
+  ),
+  GLOBAL_PROTECT(
+    packageName = OneStreamDefaults.GLOBAL_PROTECT_PACKAGE_NAME,
+    labelRes = R.string.vpn_client_globalprotect,
+    vendorRes = R.string.vpn_client_globalprotect_vendor,
+  ),
+}
+
 sealed class VpnCheckResult {
   data object Connected : VpnCheckResult()
-  data class LaunchRequired(val launchIntent: Intent) : VpnCheckResult()
-  data object NotInstalled : VpnCheckResult()
+  data class LaunchRequired(val launchIntent: Intent, val client: VpnClient) : VpnCheckResult()
+  data class NotInstalled(val client: VpnClient) : VpnCheckResult()
 }
 
 object VpnHelper {
@@ -112,15 +142,22 @@ object VpnHelper {
     }
   }
 
-  fun checkVpnStatus(context: Context): VpnCheckResult {
+  fun isClientInstalled(context: Context, client: VpnClient): Boolean {
+    return context.packageManager.getLaunchIntentForPackage(client.packageName) != null
+  }
+
+  fun checkVpnStatus(
+    context: Context,
+    client: VpnClient = OneStreamDefaults.getLastVpnClient(context),
+  ): VpnCheckResult {
     if (isVpnConnected(context)) {
       return VpnCheckResult.Connected
     }
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(OneStreamDefaults.CISCO_PACKAGE_NAME)
+    val launchIntent = context.packageManager.getLaunchIntentForPackage(client.packageName)
     return if (launchIntent != null) {
-      VpnCheckResult.LaunchRequired(launchIntent)
+      VpnCheckResult.LaunchRequired(launchIntent, client)
     } else {
-      VpnCheckResult.NotInstalled
+      VpnCheckResult.NotInstalled(client)
     }
   }
 
@@ -141,11 +178,14 @@ object VpnHelper {
     }
   }
 
-  fun openCiscoInPlayStore(context: Context) {
+  fun openVpnInPlayStore(
+    context: Context,
+    client: VpnClient,
+  ) {
     val marketIntent =
       Intent(
         Intent.ACTION_VIEW,
-        Uri.parse("market://details?id=${OneStreamDefaults.CISCO_PACKAGE_NAME}"),
+        Uri.parse("market://details?id=${client.packageName}"),
       ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
       context.startActivity(marketIntent)
@@ -153,14 +193,24 @@ object VpnHelper {
       val webIntent =
         Intent(
           Intent.ACTION_VIEW,
-          Uri.parse("https://play.google.com/store/apps/details?id=${OneStreamDefaults.CISCO_PACKAGE_NAME}"),
+          Uri.parse("https://play.google.com/store/apps/details?id=${client.packageName}"),
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       context.startActivity(webIntent)
     }
   }
 
-  fun disconnectVpn(context: Context): Boolean {
+  fun disconnectVpn(
+    context: Context,
+    preferredClient: VpnClient = OneStreamDefaults.getLastVpnClient(context),
+  ): Boolean {
     if (!isVpnConnected(context)) return false
+    if (preferredClient == VpnClient.GLOBAL_PROTECT) {
+      val gpIntent = context.packageManager.getLaunchIntentForPackage(VpnClient.GLOBAL_PROTECT.packageName)
+      if (gpIntent != null) {
+        gpIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(gpIntent) }.isSuccess
+      }
+    }
     val targetedDisconnect =
       Intent(Intent.ACTION_VIEW, Uri.parse("anyconnect://disconnect")).apply {
         setPackage(OneStreamDefaults.CISCO_PACKAGE_NAME)
@@ -176,10 +226,14 @@ object VpnHelper {
     if (genericDisconnect.resolveActivity(context.packageManager) != null) {
       return runCatching { context.startActivity(genericDisconnect) }.isSuccess
     }
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(OneStreamDefaults.CISCO_PACKAGE_NAME)
-    if (launchIntent != null) {
-      launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      return runCatching { context.startActivity(launchIntent) }.isSuccess
+    val fallbackClient =
+      if (preferredClient == VpnClient.CISCO) VpnClient.GLOBAL_PROTECT else VpnClient.CISCO
+    val fallbackIntent =
+      context.packageManager.getLaunchIntentForPackage(preferredClient.packageName)
+        ?: context.packageManager.getLaunchIntentForPackage(fallbackClient.packageName)
+    if (fallbackIntent != null) {
+      fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      return runCatching { context.startActivity(fallbackIntent) }.isSuccess
     }
     return false
   }

@@ -44,6 +44,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.68",
+      buildCode = 68,
+      title = "GlobalProtect & VPN Client Chooser",
+      changes =
+        listOf(
+          "Added Palo Alto Networks GlobalProtect (com.paloaltonetworks.globalprotect) as an alternative VPN client alongside Cisco Secure Client",
+          "Tapping Connect now opens a VPN picker showing both GlobalProtect and Cisco Secure Client with installation status and last-used memory",
+          "Auto-resumes server connection once either VPN connects, and opens the right Play Store page if the chosen VPN app is not installed",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.67",
       buildCode = 67,
       title = "Major App Size Optimization",

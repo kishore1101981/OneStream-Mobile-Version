@@ -534,7 +534,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.67",
+      installedVersion = "1.0.68",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -554,26 +554,221 @@ private fun LogonScreenPreview() {
 }
 
 @Composable
-internal fun CiscoInstallDialog(
+internal fun VpnPickerDialog(
+  isVpnActive: Boolean,
+  lastSelectedClient: VpnClient,
+  installedMap: Map<VpnClient, Boolean>,
+  onConnectWithActiveVpn: () -> Unit,
+  onSelectClient: (VpnClient, Boolean) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val mono = LocalMonoTokens.current
+  val controlShape = RoundedCornerShape(mono.controlCornerRadius)
+  val orderedClients = remember { listOf(VpnClient.GLOBAL_PROTECT, VpnClient.CISCO) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = MaterialTheme.colorScheme.surface,
+    shape = RoundedCornerShape(10.dp),
+    title = {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+          text = stringResource(R.string.vpn_picker_title),
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = stringResource(R.string.vpn_picker_subtitle),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    text = {
+      Column(
+        modifier = Modifier.fillMaxWidth().testTag("vpn_picker_dialog"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        if (isVpnActive) {
+          Column(
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(controlShape)
+                .background(mono.cardMutedSurface)
+                .border(1.dp, mono.border, controlShape)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = stringResource(R.string.vpn_picker_active_banner),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+            Button(
+              onClick = onConnectWithActiveVpn,
+              shape = controlShape,
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+              elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("vpn_picker_connect_now"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(stringResource(R.string.vpn_picker_connect_now), fontWeight = FontWeight.SemiBold)
+            }
+          }
+        }
+
+        orderedClients.forEach { client ->
+          val isInstalled = installedMap[client] == true
+          val isLastUsed = client == lastSelectedClient
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .clip(controlShape)
+                .background(if (isLastUsed) mono.cardMutedSurface else mono.cardSurface)
+                .border(
+                  width = if (isLastUsed) 1.5.dp else 1.dp,
+                  color = if (isLastUsed) MaterialTheme.colorScheme.onBackground else mono.border,
+                  shape = controlShape,
+                )
+                .clickable { onSelectClient(client, isVpnActive) }
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .testTag("vpn_option_${client.name.lowercase()}"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Box(
+              modifier =
+                Modifier.size(40.dp)
+                  .clip(controlShape)
+                  .background(
+                    if (isInstalled) MaterialTheme.colorScheme.primary else mono.secondaryButtonBg
+                  )
+                  .border(1.dp, mono.border, controlShape),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                painter = painterResource(id = R.drawable.ic_vpn_key),
+                contentDescription = null,
+                tint =
+                  if (isInstalled) MaterialTheme.colorScheme.onPrimary
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+              )
+            }
+
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+              Text(
+                text = stringResource(client.labelRes),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = stringResource(client.vendorRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp),
+              ) {
+                Box(
+                  modifier =
+                    Modifier.clip(RoundedCornerShape(4.dp))
+                      .background(
+                        if (isInstalled) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+                        else Color.Transparent
+                      )
+                      .border(1.dp, mono.border, RoundedCornerShape(4.dp))
+                      .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                  Text(
+                    text =
+                      stringResource(
+                        if (isInstalled) R.string.vpn_picker_installed
+                        else R.string.vpn_picker_not_installed
+                      ),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+                if (isLastUsed) {
+                  Box(
+                    modifier =
+                      Modifier.clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                  ) {
+                    Text(
+                      text = stringResource(R.string.vpn_picker_last_used),
+                      fontSize = 10.sp,
+                      fontWeight = FontWeight.SemiBold,
+                      color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {},
+    dismissButton = {
+      TextButton(
+        onClick = onDismiss,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("vpn_picker_cancel"),
+      ) {
+        Text(stringResource(R.string.vpn_dialog_cancel))
+      }
+    },
+  )
+}
+
+@Composable
+internal fun VpnInstallDialog(
+  client: VpnClient,
   onOpenPlayStore: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val clientName = stringResource(client.labelRes)
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(8.dp),
-    title = { Text(stringResource(R.string.vpn_dialog_title), fontWeight = FontWeight.SemiBold) },
-    text = { Text(stringResource(R.string.vpn_dialog_message)) },
+    title = { Text(stringResource(R.string.vpn_dialog_title, clientName), fontWeight = FontWeight.SemiBold) },
+    text = { Text(stringResource(R.string.vpn_dialog_message, clientName)) },
     confirmButton = {
       TextButton(
         onClick = onOpenPlayStore,
-        modifier = Modifier.testTag("cisco_install_button"),
+        modifier = Modifier.heightIn(min = 48.dp).testTag("vpn_install_button"),
       ) {
         Text(stringResource(R.string.vpn_dialog_install), fontWeight = FontWeight.SemiBold)
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(
+        onClick = onDismiss,
+        modifier = Modifier.heightIn(min = 48.dp),
+      ) {
         Text(stringResource(R.string.vpn_dialog_cancel))
       }
     },

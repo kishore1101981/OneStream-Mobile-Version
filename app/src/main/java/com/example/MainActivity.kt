@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
   override fun onDestroy() {
     if (isFinishing && !isChangingConfigurations && !hasDisconnectedOnExit) {
       hasDisconnectedOnExit = true
-      VpnHelper.disconnectVpn(this)
+      VpnHelper.disconnectVpn(this, OneStreamDefaults.getLastVpnClient(this))
     }
     super.onDestroy()
   }
@@ -100,7 +100,9 @@ fun OneStreamApp(
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
-  var showCiscoInstallDialog by remember { mutableStateOf(false) }
+  var selectedVpnClient by remember(context) { mutableStateOf(OneStreamDefaults.getLastVpnClient(context)) }
+  var showVpnPickerDialog by remember { mutableStateOf(false) }
+  var installDialogClient by remember { mutableStateOf<VpnClient?>(null) }
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
   var downloadedApkFile by remember { mutableStateOf<File?>(null) }
@@ -298,21 +300,34 @@ fun OneStreamApp(
     }
   }
 
+  val launchOrPromptVpn: (VpnClient, Boolean) -> Unit = { client, forceLaunchApp ->
+    selectedVpnClient = client
+    OneStreamDefaults.saveLastVpnClient(context, client)
+    showVpnPickerDialog = false
+    val vpnNow = VpnHelper.isVpnConnected(context)
+    isVpnActive = vpnNow
+    if (vpnNow && !forceLaunchApp) {
+      performServerConnect()
+    } else {
+      val launchIntent = context.packageManager.getLaunchIntentForPackage(client.packageName)
+      val clientName = context.getString(client.labelRes)
+      if (launchIntent != null) {
+        pendingConnectAfterVpn = true
+        statusBanner =
+          StatusBanner(context.getString(R.string.status_vpn_required, clientName), StatusKind.ERROR)
+        context.startActivity(launchIntent)
+      } else {
+        pendingConnectAfterVpn = false
+        installDialogClient = client
+        statusBanner =
+          StatusBanner(context.getString(R.string.vpn_dialog_title, clientName), StatusKind.ERROR)
+      }
+    }
+  }
+
   val onConnectClick: () -> Unit = {
     isVpnActive = VpnHelper.isVpnConnected(context)
-    when (val vpn = VpnHelper.checkVpnStatus(context)) {
-      is VpnCheckResult.NotInstalled -> {
-        pendingConnectAfterVpn = false
-        showCiscoInstallDialog = true
-        statusBanner = StatusBanner(context.getString(R.string.vpn_dialog_title), StatusKind.ERROR)
-      }
-      is VpnCheckResult.LaunchRequired -> {
-        pendingConnectAfterVpn = true
-        statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
-        context.startActivity(vpn.launchIntent)
-      }
-      is VpnCheckResult.Connected -> performServerConnect()
-    }
+    showVpnPickerDialog = true
   }
 
   val disconnectVpnAndExit: () -> Unit = {
@@ -324,7 +339,7 @@ fun OneStreamApp(
     }
     disposePreloadedWebView()
     onMarkExitHandled()
-    VpnHelper.disconnectVpn(context)
+    VpnHelper.disconnectVpn(context, selectedVpnClient)
     exitAppCleanly(context)
   }
 
@@ -333,12 +348,14 @@ fun OneStreamApp(
     if (!isConnected) {
       statusBanner = StatusBanner(context.getString(R.string.status_connect_first), StatusKind.ERROR)
     } else {
-      when (val vpn = VpnHelper.checkVpnStatus(context)) {
+      when (val vpn = VpnHelper.checkVpnStatus(context, selectedVpnClient)) {
         is VpnCheckResult.NotInstalled -> {
-          showCiscoInstallDialog = true
+          installDialogClient = vpn.client
         }
         is VpnCheckResult.LaunchRequired -> {
-          statusBanner = StatusBanner(context.getString(R.string.status_vpn_required), StatusKind.ERROR)
+          val clientName = context.getString(vpn.client.labelRes)
+          statusBanner =
+            StatusBanner(context.getString(R.string.status_vpn_required, clientName), StatusKind.ERROR)
           context.startActivity(vpn.launchIntent)
         }
         is VpnCheckResult.Connected -> {
@@ -408,13 +425,34 @@ fun OneStreamApp(
       }
     }
 
-    if (showCiscoInstallDialog) {
-      CiscoInstallDialog(
-        onOpenPlayStore = {
-          showCiscoInstallDialog = false
-          VpnHelper.openCiscoInPlayStore(context)
+    if (showVpnPickerDialog) {
+      val installedMap =
+        remember(showVpnPickerDialog, isVpnActive) {
+          VpnClient.entries.associateWith { client -> VpnHelper.isClientInstalled(context, client) }
+        }
+      VpnPickerDialog(
+        isVpnActive = isVpnActive,
+        lastSelectedClient = selectedVpnClient,
+        installedMap = installedMap,
+        onConnectWithActiveVpn = {
+          showVpnPickerDialog = false
+          performServerConnect()
         },
-        onDismiss = { showCiscoInstallDialog = false },
+        onSelectClient = { client, forceLaunchApp ->
+          launchOrPromptVpn(client, forceLaunchApp)
+        },
+        onDismiss = { showVpnPickerDialog = false },
+      )
+    }
+
+    installDialogClient?.let { client ->
+      VpnInstallDialog(
+        client = client,
+        onOpenPlayStore = {
+          installDialogClient = null
+          VpnHelper.openVpnInPlayStore(context, client)
+        },
+        onDismiss = { installDialogClient = null },
       )
     }
 
