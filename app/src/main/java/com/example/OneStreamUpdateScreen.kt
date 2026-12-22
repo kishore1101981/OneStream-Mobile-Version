@@ -216,7 +216,7 @@ internal fun FullScreenUpdatePage(
           OneStreamTopBar(
             installedVersion = installedVersion,
             subtitle = stringResource(R.string.update_screen_eyebrow),
-            showVersionPill = false,
+            showVersionPill = true,
             onVersionClick = {},
             onBrandTripleTap = onBrandTripleTap,
           )
@@ -422,14 +422,19 @@ internal fun FullScreenUpdatePage(
               }
             }
 
-            // Version transition & metadata pills
+            // Version transition & metadata pills (always shows Current + New clearly)
+            val currentLabel = "v${installedVersion.trim().removePrefix("v").removePrefix("V")}"
+            val targetLabel = "v${update.tagName.trim().removePrefix("v").removePrefix("V")}"
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
               verticalArrangement = Arrangement.spacedBy(8.dp),
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.fillMaxWidth().testTag("update_version_pills"),
             ) {
               MetadataPill(
-                text = stringResource(R.string.update_current_to_new, installedVersion, update.tagName),
+                text = stringResource(R.string.update_current_version_label, currentLabel),
+              )
+              MetadataPill(
+                text = stringResource(R.string.update_target_version_label, targetLabel),
                 emphasize = true,
               )
               if (update.apkSizeBytes > 0L) {
@@ -483,6 +488,16 @@ internal fun FullScreenUpdatePage(
                       )
                     }
                   }
+                  Text(
+                    text =
+                      stringResource(
+                        R.string.update_current_to_new,
+                        installedVersion.trim().removePrefix("v").removePrefix("V"),
+                        "v${update.tagName.trim().removePrefix("v").removePrefix("V")}",
+                      ),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
                   GoogleGradientProgressBar(
                     fraction = if (hasTotal) animatedFraction else null,
                   )

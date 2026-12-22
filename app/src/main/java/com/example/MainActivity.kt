@@ -102,6 +102,7 @@ fun OneStreamApp(
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
   var selectedVpnClient by remember(context) { mutableStateOf(OneStreamDefaults.getLastVpnClient(context)) }
   var showVpnPickerDialog by remember { mutableStateOf(false) }
+  var showUnreachableVpnHint by remember { mutableStateOf(false) }
   var installDialogClient by remember { mutableStateOf<VpnClient?>(null) }
 
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
@@ -215,7 +216,7 @@ fun OneStreamApp(
     }
   }
 
-  val performServerConnect: () -> Unit = {
+  val performServerConnect: (Boolean) -> Unit = { openPickerOnFailure ->
     pendingConnectAfterVpn = false
     val normalized = OneStreamDefaults.normalizeServerUrl(serverInput)
     isCheckingConnection = true
@@ -229,6 +230,7 @@ fun OneStreamApp(
           )
           savedServers = OneStreamDefaults.getSavedServers(context)
           isConnected = true
+          showUnreachableVpnHint = false
           warmUpWorkspaceWebView(reachability.normalizedUrl)
           statusBanner =
             StatusBanner(
@@ -239,11 +241,17 @@ fun OneStreamApp(
         is ReachabilityResult.Failure -> {
           isConnected = false
           disposePreloadedWebView()
+          val vpnNow = VpnHelper.isVpnConnected(context)
+          isVpnActive = vpnNow
           statusBanner =
             StatusBanner(
               context.getString(R.string.status_connection_failed, reachability.reason),
               StatusKind.ERROR,
             )
+          if (openPickerOnFailure) {
+            showUnreachableVpnHint = !vpnNow
+            showVpnPickerDialog = true
+          }
         }
       }
       isCheckingConnection = false
@@ -264,7 +272,7 @@ fun OneStreamApp(
           scope.launch {
             isVpnActive = true
             if (pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
-              performServerConnect()
+              performServerConnect(false)
             }
           }
         }
@@ -286,7 +294,7 @@ fun OneStreamApp(
         val vpnNow = VpnHelper.isVpnConnected(context)
         isVpnActive = vpnNow
         if (vpnNow && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
-          performServerConnect()
+          performServerConnect(false)
         } else if (vpnNow && statusBanner?.kind == StatusKind.ERROR) {
           statusBanner = null
         }
@@ -307,7 +315,7 @@ fun OneStreamApp(
     val vpnNow = VpnHelper.isVpnConnected(context)
     isVpnActive = vpnNow
     if (vpnNow && !forceLaunchApp) {
-      performServerConnect()
+      performServerConnect(true)
     } else {
       val launchIntent = context.packageManager.getLaunchIntentForPackage(client.packageName)
       val clientName = context.getString(client.labelRes)
@@ -327,7 +335,7 @@ fun OneStreamApp(
 
   val onConnectClick: () -> Unit = {
     isVpnActive = VpnHelper.isVpnConnected(context)
-    showVpnPickerDialog = true
+    performServerConnect(true)
   }
 
   val disconnectVpnAndExit: () -> Unit = {
@@ -348,20 +356,7 @@ fun OneStreamApp(
     if (!isConnected) {
       statusBanner = StatusBanner(context.getString(R.string.status_connect_first), StatusKind.ERROR)
     } else {
-      when (val vpn = VpnHelper.checkVpnStatus(context, selectedVpnClient)) {
-        is VpnCheckResult.NotInstalled -> {
-          installDialogClient = vpn.client
-        }
-        is VpnCheckResult.LaunchRequired -> {
-          val clientName = context.getString(vpn.client.labelRes)
-          statusBanner =
-            StatusBanner(context.getString(R.string.status_vpn_required, clientName), StatusKind.ERROR)
-          context.startActivity(vpn.launchIntent)
-        }
-        is VpnCheckResult.Connected -> {
-          activeWorkspaceUrl = OneStreamDefaults.normalizeServerUrl(serverInput)
-        }
-      }
+      activeWorkspaceUrl = OneStreamDefaults.normalizeServerUrl(serverInput)
     }
   }
 
@@ -432,14 +427,20 @@ fun OneStreamApp(
         }
       VpnPickerDialog(
         isVpnActive = isVpnActive,
+        showUnreachableHint = showUnreachableVpnHint,
         lastSelectedClient = selectedVpnClient,
         installedMap = installedMap,
         onConnectWithActiveVpn = {
           showVpnPickerDialog = false
-          performServerConnect()
+          performServerConnect(true)
         },
         onSelectClient = { client, forceLaunchApp ->
           launchOrPromptVpn(client, forceLaunchApp)
+        },
+        onOpenVpnSettings = {
+          showVpnPickerDialog = false
+          pendingConnectAfterVpn = true
+          VpnHelper.openSystemVpnSettings(context)
         },
         onDismiss = { showVpnPickerDialog = false },
       )

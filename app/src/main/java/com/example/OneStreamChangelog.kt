@@ -44,6 +44,28 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.70",
+      buildCode = 70,
+      title = "Universal VPN Flow & Android VPN Settings",
+      changes =
+        listOf(
+          "Connect now checks server reachability first—works automatically for public HTTPS/SSO and any active VPN provider",
+          "Added Open Android VPN Settings to the VPN chooser so users can pick any VPN app (GlobalProtect, Cisco, FortiClient, Zscaler, WireGuard, OpenVPN, and more)",
+          "Logon now opens the workspace directly once server reachability is verified, without forcing a specific VPN vendor",
+        ),
+    ),
+    ChangelogEntry(
+      version = "v1.0.69",
+      buildCode = 69,
+      title = "Visible Current Version During Updates",
+      changes =
+        listOf(
+          "Kept the current installed version pill visible in the top bar throughout the full-screen update flow",
+          "Added explicit Current and New version pills plus a Current → New label inside the live download progress card",
+          "Added BuildConfig.VERSION_NAME fallback when reading the installed app version",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.68",
       buildCode = 68,
       title = "GlobalProtect & VPN Client Chooser",

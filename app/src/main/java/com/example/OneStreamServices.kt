@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,9 +104,9 @@ object OneStreamDefaults {
           @Suppress("DEPRECATION")
           context.packageManager.getPackageInfo(context.packageName, 0)
         }
-      info.versionName ?: "1.0.0"
+      info.versionName?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
     } catch (_: Exception) {
-      "1.0.0"
+      BuildConfig.VERSION_NAME
     }
   }
 }
@@ -236,6 +237,17 @@ object VpnHelper {
       return runCatching { context.startActivity(fallbackIntent) }.isSuccess
     }
     return false
+  }
+
+  fun openSystemVpnSettings(context: Context): Boolean {
+    val vpnSettingsIntent =
+      Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { context.startActivity(vpnSettingsIntent) }.isSuccess) {
+      return true
+    }
+    val wirelessFallback =
+      Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return runCatching { context.startActivity(wirelessFallback) }.isSuccess
   }
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -534,7 +535,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.68",
+      installedVersion = "1.0.70",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -556,10 +557,12 @@ private fun LogonScreenPreview() {
 @Composable
 internal fun VpnPickerDialog(
   isVpnActive: Boolean,
+  showUnreachableHint: Boolean = false,
   lastSelectedClient: VpnClient,
   installedMap: Map<VpnClient, Boolean>,
   onConnectWithActiveVpn: () -> Unit,
   onSelectClient: (VpnClient, Boolean) -> Unit,
+  onOpenVpnSettings: () -> Unit,
   onDismiss: () -> Unit,
 ) {
   val mono = LocalMonoTokens.current
@@ -578,7 +581,11 @@ internal fun VpnPickerDialog(
           color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-          text = stringResource(R.string.vpn_picker_subtitle),
+          text =
+            stringResource(
+              if (showUnreachableHint && !isVpnActive) R.string.vpn_picker_unreachable_hint
+              else R.string.vpn_picker_subtitle
+            ),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -727,6 +734,57 @@ internal fun VpnPickerDialog(
                 }
               }
             }
+          }
+        }
+
+        // Universal fallback: Android VPN Settings works for any VPN app on the device
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .heightIn(min = 58.dp)
+              .clip(controlShape)
+              .background(mono.cardSurface)
+              .border(1.dp, mono.border, controlShape)
+              .clickable(onClick = onOpenVpnSettings)
+              .padding(horizontal = 12.dp, vertical = 10.dp)
+              .testTag("vpn_option_system_settings"),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Box(
+            modifier =
+              Modifier.size(40.dp)
+                .clip(controlShape)
+                .background(mono.secondaryButtonBg)
+                .border(1.dp, mono.border, controlShape),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Settings,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.size(20.dp),
+            )
+          }
+
+          Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
+            Text(
+              text = stringResource(R.string.vpn_picker_open_settings),
+              style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = stringResource(R.string.vpn_picker_open_settings_desc),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
         }
       }
