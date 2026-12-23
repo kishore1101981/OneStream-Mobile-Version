@@ -215,34 +215,27 @@ internal fun OneStreamWorkspaceScreen(
           ): Boolean {
             if (view != null) {
               val index = webViewStack.indexOf(view)
-              if (index < 0) {
-                view.post { OneStreamWebConfig.safeDestroy(view) }
-                return true
-              }
               val savedUrl = runCatching { view.url }.getOrNull()?.takeIf { it.isNotBlank() } ?: targetUrl
               val didCrash = detail?.didCrash() == true
-              val canAutoRecover = !didCrash || renderCrashCount < 2
-              webViewStack.removeAt(index)
+              val canAutoRecover = !didCrash || renderCrashCount < 4
+              if (index >= 0) {
+                webViewStack.removeAt(index)
+              }
               view.post {
                 OneStreamWebConfig.safeDestroy(view)
-                val isForeground =
-                  lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                if (!canAutoRecover) {
-                  isPageLoading = false
-                  hasCompletedInitialLoad = true
-                  loadErrorMessage = context.getString(R.string.workspace_renderer_crashed)
-                } else if (!isForeground) {
-                  // Defer recreation until user returns to the app so background LMK doesn't kill it again
-                  pendingRendererRecoveryUrl = savedUrl
-                } else {
+                if (canAutoRecover) {
                   if (didCrash) renderCrashCount += 1
                   isPageLoading = true
                   hasCompletedInitialLoad = false
                   loadErrorMessage = null
                   val replacement = createConfiguredWebView(isDesktopMode)
-                  val safeIndex = index.coerceIn(0, webViewStack.size)
+                  val safeIndex = if (index >= 0) index.coerceIn(0, webViewStack.size) else webViewStack.size
                   webViewStack.add(safeIndex, replacement)
                   replacement.loadUrl(savedUrl)
+                } else {
+                  isPageLoading = false
+                  hasCompletedInitialLoad = true
+                  loadErrorMessage = context.getString(R.string.workspace_renderer_crashed)
                 }
               }
             }
