@@ -54,6 +54,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.84",
+      buildCode = 84,
+      title = "Worldwide Company Selector & Auto Server URL",
+      changes =
+        listOf(
+          "Added a searchable & keyable Company Name selector featuring global OneStream enterprise presets (Boyd Corporation, Flex, Olam, General Mills, Logitech, EY, Caterpillar, and more)",
+          "Automatically concatenates the typed or selected company name into https://<company>.onestreamcloud.com while keeping Server Address editable for custom tenants",
+          "Updated the Company Easter Egg tab to match and show logos for worldwide enterprise tenants",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.83",
       buildCode = 83,
       title = "Stateless VPN Handling & Clean Exit to Home",

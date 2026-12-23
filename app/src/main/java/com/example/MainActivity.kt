@@ -138,6 +138,12 @@ fun OneStreamApp(
 
   val installedVersion = remember(context) { OneStreamDefaults.getAppVersionName(context) }
   var serverInput by remember { mutableStateOf(OneStreamDefaults.getLastServer(context)) }
+  var companyInput by remember {
+    mutableStateOf(
+      OneStreamCompanyDirectory.inferCompanyNameFromServerUrl(serverInput)
+        .ifBlank { "Boyd Corporation" }
+    )
+  }
   var savedServers by remember { mutableStateOf(OneStreamDefaults.getSavedServers(context)) }
   var isConnected by remember { mutableStateOf(false) }
   var isCheckingConnection by remember { mutableStateOf(false) }
@@ -516,6 +522,7 @@ fun OneStreamApp(
       if (workspaceUrl == null) {
         LogonScreen(
         installedVersion = installedVersion,
+        companyInput = companyInput,
         serverInput = serverInput,
         savedServers = savedServers,
         isConnected = isConnected,
@@ -523,9 +530,34 @@ fun OneStreamApp(
         isVpnActive = isVpnActive,
         statusBanner = statusBanner,
         snackbarHostState = snackbarHostState,
+        onCompanyInputChange = { updatedCompany ->
+          companyInput = updatedCompany
+          val concatenatedUrl = OneStreamCompanyDirectory.buildServerUrl(updatedCompany)
+          if (concatenatedUrl != serverInput) {
+            serverInput = concatenatedUrl
+            if (isConnected) {
+              isConnected = false
+              disposePreloadedWebView()
+            }
+          }
+        },
+        onSelectCompanyPreset = { preset ->
+          companyInput = preset.name
+          if (preset.serverUrl != serverInput) {
+            serverInput = preset.serverUrl
+            if (isConnected) {
+              isConnected = false
+              disposePreloadedWebView()
+            }
+          }
+        },
         onServerInputChange = { updated ->
           if (updated != serverInput) {
             serverInput = updated
+            val inferred = OneStreamCompanyDirectory.inferCompanyNameFromServerUrl(updated)
+            if (inferred.isNotBlank()) {
+              companyInput = inferred
+            }
             if (isConnected) {
               isConnected = false
               disposePreloadedWebView()
@@ -535,6 +567,10 @@ fun OneStreamApp(
         onSelectSavedServer = { chosen ->
           if (chosen != serverInput) {
             serverInput = chosen
+            val inferred = OneStreamCompanyDirectory.inferCompanyNameFromServerUrl(chosen)
+            if (inferred.isNotBlank()) {
+              companyInput = inferred
+            }
             isConnected = false
             disposePreloadedWebView()
           }

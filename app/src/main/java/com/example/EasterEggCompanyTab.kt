@@ -71,12 +71,24 @@ internal fun resolveCompanyIdentity(serverUrl: String): CompanyIdentity {
     )
   }
 
+  val subdomain =
+    when {
+      host.endsWith(".onestreamcloud.com") -> host.removeSuffix(".onestreamcloud.com").substringAfterLast('.')
+      else -> ""
+    }
+  val preset = OneStreamCompanyDirectory.findPresetBySubdomain(subdomain)
+  if (preset != null && !preset.subdomain.equals("boydcorp", ignoreCase = true)) {
+    return CompanyIdentity(
+      host = host,
+      domain = preset.officialDomain,
+      displayName = preset.name,
+      isBoyd = false,
+    )
+  }
+
   val domain =
     when {
-      host.endsWith(".onestreamcloud.com") -> {
-        val tenant = host.removeSuffix(".onestreamcloud.com").substringAfterLast('.').ifBlank { "onestream" }
-        "$tenant.com"
-      }
+      subdomain.isNotBlank() -> "$subdomain.com"
       else -> {
         val parts = host.split('.').filter { it.isNotBlank() }
         if (parts.size >= 3 && parts.last().length == 2 && parts[parts.lastIndex - 1].length <= 3) {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
@@ -89,6 +90,7 @@ internal data class StatusBanner(
 @Composable
 internal fun LogonScreen(
   installedVersion: String,
+  companyInput: String,
   serverInput: String,
   savedServers: List<String>,
   isConnected: Boolean,
@@ -96,6 +98,8 @@ internal fun LogonScreen(
   isVpnActive: Boolean,
   statusBanner: StatusBanner?,
   snackbarHostState: SnackbarHostState,
+  onCompanyInputChange: (String) -> Unit,
+  onSelectCompanyPreset: (OneStreamCompanyPreset) -> Unit,
   onServerInputChange: (String) -> Unit,
   onSelectSavedServer: (String) -> Unit,
   onConnectClick: () -> Unit,
@@ -108,6 +112,7 @@ internal fun LogonScreen(
 ) {
   BackHandler(onBack = onLogoffClick)
 
+  var showCompanyPickerDialog by remember { mutableStateOf(false) }
   var showSavedServersMenu by remember { mutableStateOf(false) }
   var showMoreMenu by remember { mutableStateOf(false) }
   val mono = LocalMonoTokens.current
@@ -232,6 +237,72 @@ internal fun LogonScreen(
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground,
           )
+
+          // Worldwide Company selector (dropdown preset OR keyable text that concatenates Server Address)
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              text = stringResource(R.string.company_label),
+              style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              OutlinedTextField(
+                value = companyInput,
+                onValueChange = onCompanyInputChange,
+                placeholder = {
+                  Text(
+                    text = stringResource(R.string.company_placeholder),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                },
+                singleLine = true,
+                shape = controlShape,
+                colors =
+                  OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = mono.cardSurface,
+                    unfocusedContainerColor = mono.cardSurface,
+                    focusedBorderColor = MaterialTheme.colorScheme.onBackground,
+                    unfocusedBorderColor = mono.border,
+                    focusedTextColor = MaterialTheme.colorScheme.onBackground,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
+                    cursorColor = MaterialTheme.colorScheme.onBackground,
+                  ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.weight(1f).testTag("company_name_input"),
+              )
+
+              Box(
+                modifier =
+                  Modifier.minimumInteractiveComponentSize()
+                    .size(54.dp)
+                    .clip(controlShape)
+                    .background(mono.secondaryButtonBg)
+                    .border(1.dp, mono.border, controlShape)
+                    .clickable { showCompanyPickerDialog = true }
+                    .testTag("company_dropdown_button"),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.ArrowDropDown,
+                  contentDescription = stringResource(R.string.company_dropdown_desc),
+                  tint = mono.secondaryButtonContent,
+                  modifier = Modifier.size(24.dp),
+                )
+              }
+            }
+
+            Text(
+              text = stringResource(R.string.company_auto_url_hint),
+              fontSize = 11.sp,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
 
           // Server Address field + square saved-servers "..." trigger button
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -529,6 +600,16 @@ internal fun LogonScreen(
       }
     }
   }
+
+  if (showCompanyPickerDialog) {
+    CompanyPickerDialog(
+      currentServerUrl = serverInput,
+      currentCompanyInput = companyInput,
+      onSelectPreset = onSelectCompanyPreset,
+      onApplyCustomCompany = onCompanyInputChange,
+      onDismiss = { showCompanyPickerDialog = false },
+    )
+  }
 }
 
 @Preview(showBackground = true)
@@ -536,7 +617,8 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.83",
+      installedVersion = "1.0.84",
+      companyInput = "Boyd Corporation",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -544,6 +626,8 @@ private fun LogonScreenPreview() {
       isVpnActive = false,
       statusBanner = null,
       snackbarHostState = remember { SnackbarHostState() },
+      onCompanyInputChange = {},
+      onSelectCompanyPreset = {},
       onServerInputChange = {},
       onSelectSavedServer = {},
       onConnectClick = {},

@@ -18,4 +18,28 @@ class ExampleRobolectricTest {
     val appName = context.getString(R.string.app_name)
     assertTrue("Expected non-blank app_name", appName.isNotBlank())
   }
+
+  @Test
+  fun `company name concatenates to standard onestreamcloud url`() {
+    org.junit.Assert.assertEquals(
+      "https://generalmills.onestreamcloud.com",
+      OneStreamCompanyDirectory.buildServerUrl("General Mills"),
+    )
+    org.junit.Assert.assertEquals(
+      "https://flex.onestreamcloud.com",
+      OneStreamCompanyDirectory.buildServerUrl("Flex"),
+    )
+    org.junit.Assert.assertEquals(
+      "https://ey.onestreamcloud.com",
+      OneStreamCompanyDirectory.buildServerUrl("EY (Ernst & Young)"),
+    )
+    org.junit.Assert.assertEquals(
+      "https://olam.onestreamcloud.com",
+      OneStreamCompanyDirectory.buildServerUrl("OLAM"),
+    )
+    org.junit.Assert.assertEquals(
+      "Caterpillar",
+      OneStreamCompanyDirectory.inferCompanyNameFromServerUrl("https://caterpillar.onestreamcloud.com"),
+    )
+  }
 }

@@ -3,6 +3,15 @@
     <string name="app_bar_title">OneStream</string>
     <string name="app_icon_desc">OneStream Logo</string>
     <string name="authentication_header">Authentication</string>
+    <string name="company_label">Company Name</string>
+    <string name="company_placeholder">Select or type company (e.g. boydcorp, flex)</string>
+    <string name="company_dropdown_desc">Choose company</string>
+    <string name="company_auto_url_hint">Joins automatically as https://company.onestreamcloud.com</string>
+    <string name="company_picker_title">Select Company</string>
+    <string name="company_picker_subtitle">Pick a global organization or type your own company name</string>
+    <string name="company_picker_search_hint">Search or type company name…</string>
+    <string name="company_picker_use_typed">Use \"%1$s\"</string>
+    <string name="company_picker_note">Standard OneStream Cloud environments use https://&lt;company&gt;.onestreamcloud.com. You can customize the full Server Address below anytime.</string>
     <string name="server_address_label">Server Address</string>
     <string name="server_address_placeholder">https://boydcorp.onestreamcloud.com</string>
     <string name="saved_servers_desc">Saved Server Addresses</string>
