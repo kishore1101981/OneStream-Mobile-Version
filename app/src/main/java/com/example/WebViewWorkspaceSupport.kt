@@ -62,7 +62,9 @@ object OneStreamWebConfig {
       }
     }
 
-    webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+    runCatching {
+      webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+    }
 
     val useOverview = fitToPage || isDesktopMode
     webView.settings.apply {
@@ -207,6 +209,7 @@ object OneStreamWebConfig {
       webView.stopLoading()
       webView.onPause()
       webView.clearHistory()
+      webView.removeAllViews()
       webView.destroy()
     }
   }

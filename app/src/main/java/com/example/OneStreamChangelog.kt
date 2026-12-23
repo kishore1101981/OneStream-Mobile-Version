@@ -44,6 +44,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.81",
+      buildCode = 81,
+      title = "Chromium Renderer Crash Stability Fix",
+      changes =
+        listOf(
+          "Disabled waived-when-hidden WebView renderer priority and enabled largeHeap + hardware acceleration to prevent Chromium renderer kills (code -1)",
+          "Removed offscreen unattached WebView pre-warming that was causing background renderer process terminations",
+          "Deferred WebView renderer recovery until the app returns to the foreground and properly wired WebView onPause/onResume lifecycle hooks",
+          "Hardened popup close and session teardown to always detach and destroy WebViews asynchronously",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.80",
       buildCode = 80,
       title = "Universal VPN Disconnect & Logoff Check",

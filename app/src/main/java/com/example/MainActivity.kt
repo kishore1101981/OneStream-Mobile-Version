@@ -203,46 +203,10 @@ fun OneStreamApp(
     OneStreamWebConfig.safeDestroy(existing)
   }
 
+  @Suppress("UNUSED_PARAMETER")
   fun warmUpWorkspaceWebView(normalizedUrl: String) {
+    // Avoid creating an offscreen unattached WebView renderer, which Android LMK kills with code -1.
     disposePreloadedWebView()
-    runCatching {
-      val warmed =
-        WebView(context).apply {
-          OneStreamWebConfig.applySettings(this, isDesktopMode = false)
-          webViewClient =
-            object : WebViewClient() {
-              override fun onPageFinished(view: WebView?, url: String?) {
-                OneStreamWebConfig.flushCookies()
-              }
-
-              override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: WebResourceError?,
-              ) {
-                if (request?.isForMainFrame == true && preloadedWebView === view) {
-                  // Discard broken warmup WebView asynchronously so Logon starts clean
-                  preloadedWebView = null
-                  view?.post { OneStreamWebConfig.safeDestroy(view) }
-                }
-              }
-
-              override fun onRenderProcessGone(
-                view: WebView?,
-                detail: RenderProcessGoneDetail?,
-              ): Boolean {
-                // Prevent host app termination if Chromium kills the background warmup renderer
-                if (preloadedWebView === view) {
-                  preloadedWebView = null
-                }
-                view?.post { OneStreamWebConfig.safeDestroy(view) }
-                return true
-              }
-            }
-          loadUrl(normalizedUrl)
-        }
-      preloadedWebView = warmed
-    }
   }
 
   fun checkUpdates(manualTrigger: Boolean) {
@@ -442,10 +406,14 @@ fun OneStreamApp(
     } else {
       OneStreamWebConfig.clearAllSessionData(emptyList())
     }
+    val toDestroy = activeWorkspaceWebView
     activeWorkspaceWebView = null
     activeWorkspaceUrl = null
     isConnected = false
     disposePreloadedWebView()
+    if (toDestroy != null && toDestroy !== preloadedWebView) {
+      OneStreamWebConfig.safeDestroy(toDestroy)
+    }
   }
 
   val disconnectVpnAndExit: () -> Unit = {

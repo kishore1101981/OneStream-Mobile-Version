@@ -72,6 +72,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.LocalMonoTokens
 import com.example.ui.theme.TopBarContent
 import kotlinx.coroutines.launch
@@ -117,8 +120,10 @@ internal fun OneStreamWorkspaceScreen(
       }
     }
 
+  val lifecycleOwner = LocalLifecycleOwner.current
   val webViewStack = remember(targetUrl) { mutableStateListOf<WebView>() }
   var renderCrashCount by remember(targetUrl) { mutableIntStateOf(0) }
+  var pendingRendererRecoveryUrl by remember(targetUrl) { mutableStateOf<String?>(null) }
 
   lateinit var attachClients: (WebView) -> WebView
   lateinit var createConfiguredWebView: (Boolean) -> WebView
@@ -210,15 +215,27 @@ internal fun OneStreamWorkspaceScreen(
           ): Boolean {
             if (view != null) {
               val index = webViewStack.indexOf(view)
-              val savedUrl = runCatching { view.url }.getOrNull()?.takeIf { it.isNotBlank() } ?: targetUrl
-              val canAutoRecover = renderCrashCount < 2
-              if (index >= 0) {
-                webViewStack.removeAt(index)
+              if (index < 0) {
+                view.post { OneStreamWebConfig.safeDestroy(view) }
+                return true
               }
+              val savedUrl = runCatching { view.url }.getOrNull()?.takeIf { it.isNotBlank() } ?: targetUrl
+              val didCrash = detail?.didCrash() == true
+              val canAutoRecover = !didCrash || renderCrashCount < 2
+              webViewStack.removeAt(index)
               view.post {
                 OneStreamWebConfig.safeDestroy(view)
-                if (canAutoRecover && index >= 0) {
-                  renderCrashCount += 1
+                val isForeground =
+                  lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                if (!canAutoRecover) {
+                  isPageLoading = false
+                  hasCompletedInitialLoad = true
+                  loadErrorMessage = context.getString(R.string.workspace_renderer_crashed)
+                } else if (!isForeground) {
+                  // Defer recreation until user returns to the app so background LMK doesn't kill it again
+                  pendingRendererRecoveryUrl = savedUrl
+                } else {
+                  if (didCrash) renderCrashCount += 1
                   isPageLoading = true
                   hasCompletedInitialLoad = false
                   loadErrorMessage = null
@@ -226,10 +243,6 @@ internal fun OneStreamWorkspaceScreen(
                   val safeIndex = index.coerceIn(0, webViewStack.size)
                   webViewStack.add(safeIndex, replacement)
                   replacement.loadUrl(savedUrl)
-                } else if (index >= 0) {
-                  isPageLoading = false
-                  hasCompletedInitialLoad = true
-                  loadErrorMessage = context.getString(R.string.workspace_renderer_crashed)
                 }
               }
             }
@@ -283,7 +296,7 @@ internal fun OneStreamWorkspaceScreen(
           override fun onCloseWindow(window: WebView?) {
             if (window != null && webViewStack.size > 1) {
               webViewStack.remove(window)
-              window.destroy()
+              window.post { OneStreamWebConfig.safeDestroy(window) }
             }
           }
 
@@ -412,8 +425,31 @@ internal fun OneStreamWorkspaceScreen(
     onLogoff()
   }
 
-  DisposableEffect(targetUrl) {
+  DisposableEffect(lifecycleOwner, targetUrl) {
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_RESUME -> {
+          webViewStack.forEach { runCatching { it.onResume() } }
+          val recoveryUrl = pendingRendererRecoveryUrl
+          if (recoveryUrl != null && webViewStack.isEmpty()) {
+            pendingRendererRecoveryUrl = null
+            isPageLoading = true
+            hasCompletedInitialLoad = false
+            loadErrorMessage = null
+            val replacement = createConfiguredWebView(isDesktopMode)
+            webViewStack.add(replacement)
+            replacement.loadUrl(recoveryUrl)
+          }
+        }
+        Lifecycle.Event.ON_PAUSE -> {
+          webViewStack.forEach { runCatching { it.onPause() } }
+        }
+        else -> Unit
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
     onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
       onActiveWebViewChanged(null)
       webViewStack.toList().forEach { view ->
         OneStreamWebConfig.safeDestroy(view)
