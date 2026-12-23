@@ -51,6 +51,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.OneStreamTheme
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -134,6 +136,7 @@ fun OneStreamApp(
   var isConnected by remember { mutableStateOf(false) }
   var isCheckingConnection by remember { mutableStateOf(false) }
   var isVpnActive by remember(context) { mutableStateOf(VpnHelper.isVpnConnected(context)) }
+  val lastKnownVpnState = remember(context) { AtomicBoolean(VpnHelper.isVpnConnected(context)) }
   var pendingConnectAfterVpn by remember { mutableStateOf(false) }
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
@@ -314,7 +317,7 @@ fun OneStreamApp(
     }
   }
 
-  // Real-time VPN state observer so Connect never requires a second click after Cisco connects
+  // Real-time VPN state observer so Connect never requires a second click after VPN connects
   DisposableEffect(context) {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     val request =
@@ -326,7 +329,11 @@ fun OneStreamApp(
       object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
           scope.launch {
+            val wasActive = lastKnownVpnState.getAndSet(true)
             isVpnActive = true
+            if (!wasActive) {
+              OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
+            }
             if (pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
               performServerConnect(false)
             }
@@ -335,7 +342,12 @@ fun OneStreamApp(
 
         override fun onLost(network: Network) {
           scope.launch {
-            isVpnActive = VpnHelper.isVpnConnected(context)
+            val vpnNow = VpnHelper.isVpnConnected(context)
+            val wasActive = lastKnownVpnState.getAndSet(vpnNow)
+            isVpnActive = vpnNow
+            if (wasActive && !vpnNow) {
+              OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+            }
           }
         }
       }
@@ -348,7 +360,13 @@ fun OneStreamApp(
       if (event == Lifecycle.Event.ON_RESUME) {
         appBounceTrigger += 1
         val vpnNow = VpnHelper.isVpnConnected(context)
+        val wasActive = lastKnownVpnState.getAndSet(vpnNow)
         isVpnActive = vpnNow
+        if (!wasActive && vpnNow) {
+          OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
+        } else if (wasActive && !vpnNow) {
+          OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+        }
         if (vpnNow && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
           performServerConnect(false)
         } else if (vpnNow && statusBanner?.kind == StatusKind.ERROR) {
@@ -394,8 +412,18 @@ fun OneStreamApp(
     }
     disposePreloadedWebView()
     onMarkExitHandled()
+    OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
+    val vpnWasOn = lastKnownVpnState.getAndSet(false)
+    isVpnActive = false
     VpnHelper.disconnectVpn(context, selectedVpnClient)
-    exitAppCleanly(context)
+    scope.launch {
+      if (vpnWasOn) {
+        delay(220L)
+        OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+      }
+      delay(280L)
+      exitAppCleanly(context)
+    }
   }
 
   val onLogonClick: () -> Unit = {
@@ -403,6 +431,7 @@ fun OneStreamApp(
     if (!isConnected) {
       statusBanner = StatusBanner(context.getString(R.string.status_connect_first), StatusKind.ERROR)
     } else {
+      OneStreamSoundEffects.play(context, SoundEffect.LOGGED_IN)
       activeWorkspaceUrl = OneStreamDefaults.normalizeServerUrl(serverInput)
     }
   }

@@ -44,6 +44,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.79",
+      buildCode = 79,
+      title = "Zero-Bloat Chime Sound Effects",
+      changes =
+        listOf(
+          "Added distinct synthesized chime sound effects for Login (rising two-note chime) and Logout (descending two-note chime)",
+          "Added separate triad chime sound effects for VPN Connected (rising triad) and VPN Disconnected (descending triad)",
+          "Generated in pure Kotlin with AudioTrack — adds zero audio files to keep APK size minimal",
+          "Automatically respects Silent and Vibrate ringer modes and only plays on real state transitions",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.78",
       buildCode = 78,
       title = "Firebase Cloud Messaging Instant Update Push",
