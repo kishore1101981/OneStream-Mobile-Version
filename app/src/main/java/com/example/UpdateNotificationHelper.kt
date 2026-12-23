@@ -9,6 +9,7 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -30,7 +31,8 @@ object UpdateNotifier {
   const val NOTIFICATION_ID = 1073
   const val EXTRA_OPEN_UPDATE = "extra_open_update"
   private const val JOB_ID = 7301
-  private val CHECK_INTERVAL_MS = TimeUnit.HOURS.toMillis(1)
+  private val CHECK_INTERVAL_MS = TimeUnit.MINUTES.toMillis(15)
+  private val FLEX_INTERVAL_MS = TimeUnit.MINUTES.toMillis(5)
 
   fun createChannel(context: Context) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -113,13 +115,13 @@ object UpdateNotifier {
 
   fun schedulePeriodicUpdateCheck(context: Context) {
     val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
-    val alreadyScheduled = scheduler.allPendingJobs.any { it.id == JOB_ID }
-    if (alreadyScheduled) return
+    val existing = scheduler.allPendingJobs.firstOrNull { it.id == JOB_ID }
+    if (existing != null && existing.intervalMillis == CHECK_INTERVAL_MS) return
 
     val component = ComponentName(context, UpdateCheckJobService::class.java)
     val jobInfo =
       JobInfo.Builder(JOB_ID, component)
-        .setPeriodic(CHECK_INTERVAL_MS)
+        .setPeriodic(CHECK_INTERVAL_MS, FLEX_INTERVAL_MS)
         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
         .setPersisted(true)
         .build()
@@ -163,5 +165,15 @@ class UpdateCheckJobService : JobService() {
     serviceScope?.cancel()
     serviceScope = null
     return true
+  }
+}
+
+class UpdateRescheduleReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent?) {
+    val action = intent?.action ?: return
+    if (action == Intent.ACTION_MY_PACKAGE_REPLACED || action == Intent.ACTION_BOOT_COMPLETED) {
+      UpdateNotifier.createChannel(context)
+      UpdateNotifier.schedulePeriodicUpdateCheck(context)
+    }
   }
 }

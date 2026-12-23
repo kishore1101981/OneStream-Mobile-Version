@@ -44,6 +44,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.77",
+      buildCode = 77,
+      title = "Faster Background Update Checks",
+      changes =
+        listOf(
+          "Shortened periodic GitHub update checks from 1 hour to 15 minutes (Android's minimum JobScheduler interval) with a 5-minute flex window",
+          "Automatically replaces any older 1-hour scheduled job on upgrade",
+          "Added automatic reschedule receiver after app updates and device reboots so background checks stay active without reopening the app",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.76",
       buildCode = 76,
       title = "Dedicated Company VPN Tab in Easter Egg",
