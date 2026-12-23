@@ -196,7 +196,9 @@
     <string name="whats_new_info_source">Update Source</string>
     <string name="whats_new_info_source_value">GitHub Releases</string>
     <string name="whats_new_info_server">Default Server</string>
-    <string name="whats_new_release_history_title">All Releases</string>
+    <string name="whats_new_release_history_title">Recent Updates</string>
+    <string name="whats_new_previous_versions_title">Previous Versions</string>
+    <string name="whats_new_previous_versions_count">%1$d earlier versions</string>
     <string name="whats_new_build_badge">Build %1$d</string>
     <string name="whats_new_device_os_value">Android %1$s (API %2$d)</string>
     <string name="whats_new_version_count">%1$d versions</string>

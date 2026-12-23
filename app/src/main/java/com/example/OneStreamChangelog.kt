@@ -3,6 +3,7 @@ package com.example
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +16,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +53,17 @@ internal data class ChangelogEntry(
 /** Complete ordered release history (newest always stays at the top). */
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
+    ChangelogEntry(
+      version = "v1.0.82",
+      buildCode = 82,
+      title = "Clean APK Naming & Compact What's New",
+      changes =
+        listOf(
+          "Renamed GitHub APK downloads and release assets from app-debug.apk to onestream.apk (artifact: onestream-apk)",
+          "Updated What's New to show only the 3 most recent releases up front",
+          "Grouped all earlier releases into a collapsible Previous Versions folder for cleaner browsing",
+        ),
+    ),
     ChangelogEntry(
       version = "v1.0.81",
       buildCode = 81,
@@ -419,6 +440,9 @@ internal fun WhatsNewDialog(
   val onPrimary = MaterialTheme.colorScheme.onPrimary
   val cardShape = RoundedCornerShape(mono.cardCornerRadius)
   val pillShape = RoundedCornerShape(mono.controlCornerRadius)
+  val recentReleases = remember { OneStreamVersionHistory.take(3) }
+  val previousReleases = remember { OneStreamVersionHistory.drop(3) }
+  var showPreviousVersions by remember { mutableStateOf(false) }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -535,96 +559,77 @@ internal fun WhatsNewDialog(
           )
         }
 
-        itemsIndexed(OneStreamVersionHistory, key = { _, item -> item.version }) { index, entry ->
-          val isLatest = index == 0
-          Column(
-            modifier =
-              Modifier.fillMaxWidth()
-                .clip(cardShape)
-                .background(if (isLatest) mono.cardMutedSurface else mono.cardSurface)
-                .border(
-                  width = if (isLatest) 1.5.dp else 1.dp,
-                  color = if (isLatest) primary else mono.borderSubtle,
-                  shape = cardShape,
-                )
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+        itemsIndexed(recentReleases, key = { _, item -> item.version }) { index, entry ->
+          ReleaseChangelogCard(
+            entry = entry,
+            isLatest = index == 0,
+            primary = primary,
+            onPrimary = onPrimary,
+          )
+        }
+
+        if (previousReleases.isNotEmpty()) {
+          item(key = "previous_versions_folder") {
             Row(
-              modifier = Modifier.fillMaxWidth(),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .heightIn(min = 52.dp)
+                  .clip(cardShape)
+                  .background(mono.cardMutedSurface)
+                  .border(1.dp, mono.border, cardShape)
+                  .clickable { showPreviousVersions = !showPreviousVersions }
+                  .padding(horizontal = 14.dp, vertical = 12.dp)
+                  .testTag("whats_new_previous_versions_folder"),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
               ) {
-                Text(
-                  text = entry.version,
-                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                  color = MaterialTheme.colorScheme.onSurface,
+                Icon(
+                  painter = painterResource(id = R.drawable.ic_folder),
+                  contentDescription = null,
+                  tint = primary,
+                  modifier = Modifier.size(20.dp),
                 )
-                Box(
-                  modifier =
-                    Modifier.clip(pillShape)
-                      .border(1.dp, mono.border, pillShape)
-                      .padding(horizontal = 6.dp, vertical = 1.dp),
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                   Text(
-                    text = stringResource(R.string.whats_new_build_badge, entry.buildCode),
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium,
-                  )
-                }
-              }
-              if (isLatest) {
-                Box(
-                  modifier =
-                    Modifier.clip(pillShape)
-                      .background(primary)
-                      .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                  Text(
-                    text = stringResource(R.string.whats_new_latest_badge),
-                    color = onPrimary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                  )
-                }
-              }
-            }
-
-            Text(
-              text = entry.title,
-              style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(color = mono.borderSubtle)
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              entry.changes.forEach { change ->
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  verticalAlignment = Alignment.Top,
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                  Box(
-                    modifier =
-                      Modifier.padding(top = 6.dp)
-                        .size(4.5.dp)
-                        .clip(CircleShape)
-                        .background(primary)
-                  )
-                  Text(
-                    text = change,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.whats_new_previous_versions_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                   )
+                  Text(
+                    text =
+                      stringResource(
+                        R.string.whats_new_previous_versions_count,
+                        previousReleases.size,
+                      ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
                 }
               }
+              Icon(
+                imageVector =
+                  if (showPreviousVersions) Icons.Filled.KeyboardArrowUp
+                  else Icons.Filled.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.whats_new_previous_versions_title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+              )
+            }
+          }
+
+          if (showPreviousVersions) {
+            itemsIndexed(previousReleases, key = { _, item -> "prev_${item.version}" }) { _, entry ->
+              ReleaseChangelogCard(
+                entry = entry,
+                isLatest = false,
+                primary = primary,
+                onPrimary = onPrimary,
+              )
             }
           }
         }
@@ -643,6 +648,109 @@ internal fun WhatsNewDialog(
       }
     },
   )
+}
+
+@Composable
+private fun ReleaseChangelogCard(
+  entry: ChangelogEntry,
+  isLatest: Boolean,
+  primary: androidx.compose.ui.graphics.Color,
+  onPrimary: androidx.compose.ui.graphics.Color,
+) {
+  val mono = LocalMonoTokens.current
+  val cardShape = RoundedCornerShape(mono.cardCornerRadius)
+  val pillShape = RoundedCornerShape(mono.controlCornerRadius)
+
+  Column(
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(cardShape)
+        .background(if (isLatest) mono.cardMutedSurface else mono.cardSurface)
+        .border(
+          width = if (isLatest) 1.5.dp else 1.dp,
+          color = if (isLatest) primary else mono.borderSubtle,
+          shape = cardShape,
+        )
+        .padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          text = entry.version,
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Box(
+          modifier =
+            Modifier.clip(pillShape)
+              .border(1.dp, mono.border, pillShape)
+              .padding(horizontal = 6.dp, vertical = 1.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.whats_new_build_badge, entry.buildCode),
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+          )
+        }
+      }
+      if (isLatest) {
+        Box(
+          modifier =
+            Modifier.clip(pillShape)
+              .background(primary)
+              .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.whats_new_latest_badge),
+            color = onPrimary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+          )
+        }
+      }
+    }
+
+    Text(
+      text = entry.title,
+      style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    HorizontalDivider(color = mono.borderSubtle)
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      entry.changes.forEach { change ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.Top,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Box(
+            modifier =
+              Modifier.padding(top = 6.dp)
+                .size(4.5.dp)
+                .clip(CircleShape)
+                .background(primary)
+          )
+          Text(
+            text = change,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        }
+      }
+    }
+  }
 }
 
 @Composable

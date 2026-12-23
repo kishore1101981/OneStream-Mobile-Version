@@ -53,15 +53,21 @@ jobs:
         run: |
           if [ -f app/google-services.json ]; then
             echo "Found app/google-services.json in repository."
+          elif [ -f google-services.json ]; then
+            cp google-services.json app/google-services.json
+            echo "Copied root google-services.json to app/google-services.json."
+          elif ls public/assets/aistudio/google-services*.json >/dev/null 2>&1; then
+            cp "$(ls public/assets/aistudio/google-services*.json | head -n 1)" app/google-services.json
+            echo "Copied google-services config from public/assets/aistudio/ to app/google-services.json."
           elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
             if echo "$GOOGLE_SERVICES_JSON" | grep -q '"project_info"'; then
               printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             else
-              echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+              echo "$GOOGLE_SERVICES_JSON" | tr -d '\n\r ' | base64 -d > app/google-services.json
             fi
             echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
           else
-            echo "::error::app/google-services.json is missing. Upload it to app/google-services.json in the repo or add a GOOGLE_SERVICES_JSON Actions secret."
+            echo "::error::app/google-services.json is missing on GitHub because AI Studio GitHub sync skips config files. On GitHub, open app/ -> Add file -> Upload files -> google-services.json (or add a GOOGLE_SERVICES_JSON Actions secret)."
             exit 1
           fi
 
@@ -74,11 +80,16 @@ jobs:
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Upload Debug APK
+      - name: Prepare OneStream APK
+        run: |
+          mkdir -p /tmp/release-apk
+          cp app/build/outputs/apk/debug/*.apk /tmp/release-apk/onestream.apk
+
+      - name: Upload OneStream APK
         uses: actions/upload-artifact@v4
         with:
-          name: OneStream-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: onestream-apk
+          path: /tmp/release-apk/onestream.apk
 
       - name: Publish GitHub Release
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -86,7 +97,7 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: OneStream Mobile v${{ steps.version.outputs.version }}
-          files: app/build/outputs/apk/debug/*.apk
+          files: /tmp/release-apk/onestream.apk
 
       - name: Send Instant Update Push (FCM)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
