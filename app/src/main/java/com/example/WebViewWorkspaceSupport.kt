@@ -213,7 +213,7 @@ object OneStreamWebConfig {
       }
     }
     runCatching { File(context.cacheDir, "downloads").deleteRecursively() }
-    runCatching { OneStreamDefaults.clearLegacyVpnPreference(context) }
+    runCatching { OneStreamDefaults.resetConnectionPreferences(context) }
   }
 
   fun safeDestroy(webView: WebView?) {

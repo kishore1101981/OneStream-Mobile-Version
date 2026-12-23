@@ -30,16 +30,16 @@ class ExampleRobolectricTest {
       OneStreamCompanyDirectory.buildServerUrl("Flex"),
     )
     org.junit.Assert.assertEquals(
-      "https://ey.onestreamcloud.com",
-      OneStreamCompanyDirectory.buildServerUrl("EY (Ernst & Young)"),
+      "https://boydcorp.onestreamcloud.com",
+      OneStreamCompanyDirectory.buildServerUrl("Boyd Corporation"),
     )
     org.junit.Assert.assertEquals(
-      "https://olam.onestreamcloud.com",
-      OneStreamCompanyDirectory.buildServerUrl("OLAM"),
+      "Logitech",
+      OneStreamCompanyDirectory.inferCompanyNameFromServerUrl("https://logitech.onestreamcloud.com"),
     )
     org.junit.Assert.assertEquals(
-      "Caterpillar",
-      OneStreamCompanyDirectory.inferCompanyNameFromServerUrl("https://caterpillar.onestreamcloud.com"),
+      "Toyota",
+      OneStreamCompanyDirectory.inferCompanyNameFromServerUrl("https://toyota.onestreamcloud.com"),
     )
   }
 }

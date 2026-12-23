@@ -55,8 +55,12 @@ class MainActivity : ComponentActivity() {
   private val openUpdateTrigger = mutableIntStateOf(0)
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    OneStreamDefaults.clearLegacyVpnPreference(this)
+    val isColdProcessStart = hasResetOnProcessStart.compareAndSet(false, true)
+    if (isColdProcessStart) {
+      OneStreamDefaults.resetConnectionPreferences(this)
+      OneStreamWebConfig.clearAllSessionData(this, emptyList())
+    }
+    super.onCreate(if (isColdProcessStart) null else savedInstanceState)
     UpdateNotifier.createChannel(this)
     UpdateNotifier.schedulePeriodicUpdateCheck(this)
     OneStreamMessagingService.subscribeToUpdatesTopic()
@@ -82,6 +86,19 @@ class MainActivity : ComponentActivity() {
       openUpdateTrigger.intValue += 1
     }
   }
+
+  override fun onDestroy() {
+    if (isFinishing && !isChangingConfigurations) {
+      runCatching { stopService(Intent(this, SessionCleanupService::class.java)) }
+      runCatching { OneStreamDefaults.resetConnectionPreferences(this) }
+      runCatching { OneStreamWebConfig.clearAllSessionData(this, emptyList()) }
+    }
+    super.onDestroy()
+  }
+
+  companion object {
+    private val hasResetOnProcessStart = AtomicBoolean(false)
+  }
 }
 
 private tailrec fun Context.findActivity(): Activity? =
@@ -92,6 +109,7 @@ private tailrec fun Context.findActivity(): Activity? =
   }
 
 private suspend fun exitAppCleanly(context: Context) {
+  runCatching { context.stopService(Intent(context, SessionCleanupService::class.java)) }
   val activity = context.findActivity()
   val homeIntent =
     Intent(Intent.ACTION_MAIN).apply {
@@ -332,6 +350,7 @@ fun OneStreamApp(
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
+        runCatching { context.startService(Intent(context, SessionCleanupService::class.java)) }
         appBounceTrigger += 1
         val vpnNow = VpnHelper.isVpnConnected(context)
         val wasActive = lastKnownVpnState.getAndSet(vpnNow)

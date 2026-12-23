@@ -54,6 +54,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.86",
+      buildCode = 86,
+      title = "Force-Kill & Swipe-Up Reset + Verified Company Presets",
+      changes =
+        listOf(
+          "Swiping OneStream away from Recents now immediately wipes all WebView cookies, storage, caches, and earlier server preferences and terminates the process",
+          "Force-killing or cold-launching OneStream resets all earlier connection preferences and session data to a clean fresh state",
+          "Trimmed company presets to DNS-verified tenants (Boyd Corporation, Capital One, Logitech, Nasdaq, Toyota) while keeping custom company concatenation and editable Server Address",
+          "Added clearer UnknownHost guidance when a tenant host requires corporate VPN DNS or a custom subdomain/URL",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.85",
       buildCode = 85,
       title = "Instant Logoff & Exit to Home Screen",

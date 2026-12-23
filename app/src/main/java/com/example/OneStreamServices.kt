@@ -84,8 +84,17 @@ object OneStreamDefaults {
   fun clearLegacyVpnPreference(context: Context) {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     if (prefs.contains("last_vpn_client")) {
-      prefs.edit().remove("last_vpn_client").apply()
+      prefs.edit().remove("last_vpn_client").commit()
     }
+  }
+
+  fun resetConnectionPreferences(context: Context) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit()
+      .remove(KEY_SAVED_SERVERS)
+      .remove(KEY_LAST_SERVER)
+      .remove("last_vpn_client")
+      .commit()
   }
 
   fun getLastNotifiedVersion(context: Context): String {
@@ -356,6 +365,11 @@ suspend fun checkServerReachability(targetUrl: String): ReachabilityResult =
       } else {
         ReachabilityResult.Failure("HTTP $code")
       }
+    } catch (e: java.net.UnknownHostException) {
+      val host = runCatching { URL(targetUrl).host }.getOrNull().orEmpty().ifBlank { targetUrl }
+      ReachabilityResult.Failure(
+        "Host \"$host\" not found — connect your company VPN first or check your organization's exact OneStream Server Address"
+      )
     } catch (e: Exception) {
       ReachabilityResult.Failure(e.localizedMessage ?: "Network error")
     } finally {

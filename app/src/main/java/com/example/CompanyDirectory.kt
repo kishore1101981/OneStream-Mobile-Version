@@ -61,23 +61,9 @@ internal object OneStreamCompanyDirectory {
     listOf(
       OneStreamCompanyPreset("Boyd Corporation", "boydcorp", "boydcorp.com"),
       OneStreamCompanyPreset("Capital One", "capitalone", "capitalone.com"),
-      OneStreamCompanyPreset("Carlyle Group", "carlyle", "carlyle.com"),
-      OneStreamCompanyPreset("Caterpillar", "caterpillar", "caterpillar.com"),
-      OneStreamCompanyPreset("EY (Ernst & Young)", "ey", "ey.com"),
-      OneStreamCompanyPreset("Flex", "flex", "flex.com"),
-      OneStreamCompanyPreset("Fruit of the Loom", "fruitoftheloom", "fruitoftheloom.com"),
-      OneStreamCompanyPreset("General Mills", "generalmills", "generalmills.com"),
-      OneStreamCompanyPreset("Hershey", "hershey", "thehersheycompany.com"),
-      OneStreamCompanyPreset("Huntsman", "huntsman", "huntsman.com"),
-      OneStreamCompanyPreset("J.B. Hunt", "jbhunt", "jbhunt.com"),
-      OneStreamCompanyPreset("Johnson Controls", "johnsoncontrols", "johnsoncontrols.com"),
       OneStreamCompanyPreset("Logitech", "logitech", "logitech.com"),
       OneStreamCompanyPreset("Nasdaq", "nasdaq", "nasdaq.com"),
-      OneStreamCompanyPreset("Olam", "olam", "olamgroup.com"),
-      OneStreamCompanyPreset("Post Holdings", "postholdings", "postholdings.com"),
       OneStreamCompanyPreset("Toyota", "toyota", "toyota.com"),
-      OneStreamCompanyPreset("UPS", "ups", "ups.com"),
-      OneStreamCompanyPreset("Westlake", "westlake", "westlake.com"),
     )
 
   fun findPresetBySubdomain(subdomain: String): OneStreamCompanyPreset? {
