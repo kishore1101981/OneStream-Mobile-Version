@@ -189,17 +189,31 @@ object OneStreamWebConfig {
     runCatching { webView.evaluateJavascript(js, null) }
   }
 
-  fun clearAllSessionData(webViews: List<WebView>) {
-    CookieManager.getInstance().apply {
-      removeAllCookies(null)
-      flush()
+  fun clearAllSessionData(context: Context, webViews: List<WebView>) {
+    runCatching {
+      CookieManager.getInstance().apply {
+        removeSessionCookies(null)
+        removeAllCookies(null)
+        flush()
+      }
     }
-    WebStorage.getInstance().deleteAllData()
+    runCatching { WebStorage.getInstance().deleteAllData() }
+    runCatching {
+      @Suppress("DEPRECATION")
+      android.webkit.WebViewDatabase.getInstance(context).apply {
+        clearHttpAuthUsernamePassword()
+        clearFormData()
+      }
+    }
     webViews.forEach { view ->
-      view.clearCache(true)
-      view.clearHistory()
-      view.clearFormData()
+      runCatching {
+        view.clearCache(true)
+        view.clearHistory()
+        view.clearFormData()
+      }
     }
+    runCatching { File(context.cacheDir, "downloads").deleteRecursively() }
+    runCatching { OneStreamDefaults.clearLegacyVpnPreference(context) }
   }
 
   fun safeDestroy(webView: WebView?) {

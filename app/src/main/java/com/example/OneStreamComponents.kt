@@ -536,7 +536,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.82",
+      installedVersion = "1.0.83",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
@@ -559,7 +559,6 @@ private fun LogonScreenPreview() {
 internal fun VpnPickerDialog(
   isVpnActive: Boolean,
   showUnreachableHint: Boolean = false,
-  lastSelectedClient: VpnClient,
   installedMap: Map<VpnClient, Boolean>,
   onConnectWithActiveVpn: () -> Unit,
   onSelectClient: (VpnClient, Boolean) -> Unit,
@@ -636,16 +635,15 @@ internal fun VpnPickerDialog(
 
         orderedClients.forEach { client ->
           val isInstalled = installedMap[client] == true
-          val isLastUsed = client == lastSelectedClient
           Row(
             modifier =
               Modifier.fillMaxWidth()
                 .heightIn(min = 68.dp)
                 .clip(controlShape)
-                .background(if (isLastUsed) mono.cardMutedSurface else mono.cardSurface)
+                .background(mono.cardSurface)
                 .border(
-                  width = if (isLastUsed) 1.5.dp else 1.dp,
-                  color = if (isLastUsed) MaterialTheme.colorScheme.onBackground else mono.border,
+                  width = 1.dp,
+                  color = mono.border,
                   shape = controlShape,
                 )
                 .clickable { onSelectClient(client, isVpnActive) }
@@ -717,21 +715,6 @@ internal fun VpnPickerDialog(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                   )
-                }
-                if (isLastUsed) {
-                  Box(
-                    modifier =
-                      Modifier.clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                  ) {
-                    Text(
-                      text = stringResource(R.string.vpn_picker_last_used),
-                      fontSize = 10.sp,
-                      fontWeight = FontWeight.SemiBold,
-                      color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                  }
                 }
               }
             }

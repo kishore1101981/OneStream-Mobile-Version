@@ -145,7 +145,6 @@ private suspend fun fetchCompanyLogoBitmap(domain: String): Bitmap? =
 internal fun CompanyVpnTabCard(
   isVpnActive: Boolean,
   serverUrl: String,
-  vpnClientLabel: String,
 ) {
   val company = remember(serverUrl) { resolveCompanyIdentity(serverUrl) }
   var remoteLogo by remember(company.domain, isVpnActive) { mutableStateOf<Bitmap?>(null) }
@@ -260,7 +259,7 @@ internal fun CompanyVpnTabCard(
             .padding(horizontal = 14.dp, vertical = 6.dp),
       ) {
         Text(
-          text = "${stringResource(R.string.vpn_chip_connected)}  •  $vpnClientLabel",
+          text = stringResource(R.string.vpn_chip_connected),
           color = Color.White,
           fontSize = 12.sp,
           fontWeight = FontWeight.Medium,
@@ -299,21 +298,6 @@ internal fun CompanyVpnTabCard(
         lineHeight = 18.sp,
         textAlign = TextAlign.Center,
       )
-
-      Box(
-        modifier =
-          Modifier.clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.10f))
-            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-      ) {
-        Text(
-          text = stringResource(R.string.easter_egg_vpn_selected_client, vpnClientLabel),
-          color = Color.White.copy(alpha = 0.85f),
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Medium,
-        )
-      }
     }
   }
 }

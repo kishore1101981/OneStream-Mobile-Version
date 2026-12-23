@@ -89,12 +89,10 @@ internal fun OneStreamEasterEggDialog(
   installedVersion: String,
   isVpnActive: Boolean,
   serverUrl: String,
-  selectedVpnClient: VpnClient,
   onDismiss: () -> Unit,
 ) {
   val context = LocalContext.current
   val effectiveVpnActive = remember(isVpnActive) { isVpnActive || VpnHelper.isVpnConnected(context) }
-  val vpnClientLabel = stringResource(selectedVpnClient.labelRes)
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -110,7 +108,6 @@ internal fun OneStreamEasterEggDialog(
       installedVersion = installedVersion,
       isVpnActive = effectiveVpnActive,
       serverUrl = serverUrl,
-      vpnClientLabel = vpnClientLabel,
       onOpenLinkedIn = { url ->
         runCatching {
           context.startActivity(
@@ -128,7 +125,6 @@ private fun OneStreamEasterEggContent(
   installedVersion: String,
   isVpnActive: Boolean,
   serverUrl: String,
-  vpnClientLabel: String,
   onOpenLinkedIn: (String) -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -414,7 +410,6 @@ private fun OneStreamEasterEggContent(
                 CompanyVpnTabCard(
                   isVpnActive = isVpnActive,
                   serverUrl = serverUrl,
-                  vpnClientLabel = vpnClientLabel,
                 )
 
                 Spacer(modifier = Modifier.height(22.dp))

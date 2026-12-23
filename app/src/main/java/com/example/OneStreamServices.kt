@@ -25,7 +25,6 @@ object OneStreamDefaults {
   private const val PREFS_NAME = "onestream_mobile_prefs"
   private const val KEY_SAVED_SERVERS = "saved_servers"
   private const val KEY_LAST_SERVER = "last_server"
-  private const val KEY_LAST_VPN_CLIENT = "last_vpn_client"
   private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version"
 
   fun normalizeServerUrl(rawInput: String): String {
@@ -82,15 +81,11 @@ object OneStreamDefaults {
       .apply()
   }
 
-  fun getLastVpnClient(context: Context): VpnClient {
+  fun clearLegacyVpnPreference(context: Context) {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    val stored = prefs.getString(KEY_LAST_VPN_CLIENT, null)
-    return VpnClient.entries.firstOrNull { it.name == stored } ?: VpnClient.GLOBAL_PROTECT
-  }
-
-  fun saveLastVpnClient(context: Context, client: VpnClient) {
-    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit().putString(KEY_LAST_VPN_CLIENT, client.name).apply()
+    if (prefs.contains("last_vpn_client")) {
+      prefs.edit().remove("last_vpn_client").apply()
+    }
   }
 
   fun getLastNotifiedVersion(context: Context): String {
@@ -216,7 +211,7 @@ object VpnHelper {
 
   fun checkVpnStatus(
     context: Context,
-    client: VpnClient = OneStreamDefaults.getLastVpnClient(context),
+    client: VpnClient,
   ): VpnCheckResult {
     if (isVpnConnected(context)) {
       return VpnCheckResult.Connected
@@ -290,46 +285,26 @@ object VpnHelper {
     return false
   }
 
-  fun disconnectVpn(
-    context: Context,
-    preferredClient: VpnClient = OneStreamDefaults.getLastVpnClient(context),
-  ): VpnDisconnectResult {
+  fun disconnectVpn(context: Context): VpnDisconnectResult {
     if (!isVpnConnected(context)) return VpnDisconnectResult.AlreadyDisconnected
 
-    // 1. Only Cisco Secure Client exposes a silent disconnect deep-link on Android
+    // Never recall a stale "last VPN" from memory; if multiple (or zero listed) VPNs are installed,
+    // open Android System VPN Settings so the user always disconnects whichever VPN is actually connected.
     val installedClients = getInstalledClients(context)
-    if (
-      (preferredClient == VpnClient.CISCO || installedClients == listOf(VpnClient.CISCO)) &&
-        tryCiscoSilentDisconnect(context)
-    ) {
-      return VpnDisconnectResult.SilentDisconnectSent
-    }
-
-    // 2. Open the user's preferred VPN app (works for GlobalProtect, FortiClient, Zscaler, Ivanti, etc.)
-    val preferredIntent = resolveLaunchIntent(context, preferredClient)
-    if (preferredIntent != null) {
-      preferredIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      if (runCatching { context.startActivity(preferredIntent) }.isSuccess) {
-        return VpnDisconnectResult.OpenedVpnClient(preferredClient)
-      }
-    }
-
-    // 3. Fallback to any other installed enterprise VPN client
-    for (client in installedClients) {
-      if (client == preferredClient) continue
-      if (client == VpnClient.CISCO && tryCiscoSilentDisconnect(context)) {
+    if (installedClients.size == 1) {
+      val soleClient = installedClients.first()
+      if (soleClient == VpnClient.CISCO && tryCiscoSilentDisconnect(context)) {
         return VpnDisconnectResult.SilentDisconnectSent
       }
-      val intent = resolveLaunchIntent(context, client)
-      if (intent != null) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(intent) }.isSuccess) {
-          return VpnDisconnectResult.OpenedVpnClient(client)
+      val soleIntent = resolveLaunchIntent(context, soleClient)
+      if (soleIntent != null) {
+        soleIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(soleIntent) }.isSuccess) {
+          return VpnDisconnectResult.OpenedVpnClient(soleClient)
         }
       }
     }
 
-    // 4. Universal fallback: open Android VPN Settings so user can disconnect any VPN provider
     return if (openSystemVpnSettings(context)) {
       VpnDisconnectResult.OpenedSystemSettings
     } else {

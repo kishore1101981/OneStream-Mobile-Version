@@ -54,6 +54,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.83",
+      buildCode = 83,
+      title = "Stateless VPN Handling & Clean Exit to Home",
+      changes =
+        listOf(
+          "Removed all remembered Last Used VPN state and badges so switching between VPN apps never recalls an older VPN",
+          "Disconnect and Logoff now open Android VPN Settings whenever multiple VPN apps are installed, targeting whichever VPN is actually connected",
+          "Removed automatic VPN relaunch on Activity destroy to prevent accidentally opening a prior VPN client",
+          "Updated Exit / Logoff to wipe all WebView cookies, storage, cache, downloads, navigate cleanly to the Home screen, remove from Recents, and terminate the process from memory",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.82",
       buildCode = 82,
       title = "Clean APK Naming & Compact What's New",

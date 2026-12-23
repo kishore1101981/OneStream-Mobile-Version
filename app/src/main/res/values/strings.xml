@@ -40,7 +40,6 @@
     <string name="vpn_picker_open_settings_desc">Use any installed VPN app on this device</string>
     <string name="vpn_picker_installed">Installed</string>
     <string name="vpn_picker_not_installed">Not installed</string>
-    <string name="vpn_picker_last_used">Last used</string>
     <string name="vpn_picker_active_banner">A VPN tunnel is already active. Tap below to retry connecting, or switch VPN clients.</string>
     <string name="vpn_picker_connect_now">Retry Connection</string>
     <string name="vpn_picker_open_app">Open</string>
@@ -178,7 +177,6 @@
     <string name="easter_egg_back_to_ceo">CEO</string>
     <string name="easter_egg_back_to_vpn">Back to VPN</string>
     <string name="easter_egg_vpn_disconnected_body">Connect your organization\'s VPN and this tab will automatically show the matching company logo for your OneStream server.</string>
-    <string name="easter_egg_vpn_selected_client">Selected VPN: %1$s</string>
     <string name="easter_egg_view_developer">App Developer</string>
     <string name="easter_egg_back_to_greeting">Back to Greeting</string>
     <string name="menu_whats_new">What\'s New</string>

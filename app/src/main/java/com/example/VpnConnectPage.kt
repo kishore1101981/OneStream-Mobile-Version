@@ -59,7 +59,6 @@ internal fun VpnConnectPage(
   serverUrl: String,
   isVpnActive: Boolean,
   isCheckingConnection: Boolean,
-  lastSelectedClient: VpnClient,
   installedMap: Map<VpnClient, Boolean>,
   statusBanner: StatusBanner?,
   onConnectDirectly: () -> Unit,
@@ -74,10 +73,8 @@ internal fun VpnConnectPage(
   val controlShape = RoundedCornerShape(mono.controlCornerRadius)
 
   val installedClients =
-    remember(installedMap, lastSelectedClient) {
-      VpnClient.entries
-        .filter { installedMap[it] == true }
-        .sortedByDescending { it == lastSelectedClient }
+    remember(installedMap) {
+      VpnClient.entries.filter { installedMap[it] == true }
     }
   val otherClients =
     remember(installedMap) {
@@ -269,7 +266,6 @@ internal fun VpnConnectPage(
                 VpnClientCard(
                   client = client,
                   isInstalled = true,
-                  isLastUsed = client == lastSelectedClient,
                   onClick = { onSelectClient(client) },
                 )
               }
@@ -328,7 +324,6 @@ internal fun VpnConnectPage(
                 VpnClientCard(
                   client = client,
                   isInstalled = false,
-                  isLastUsed = client == lastSelectedClient,
                   onClick = { onSelectClient(client) },
                 )
               }
@@ -360,7 +355,6 @@ private fun SectionLabel(text: String) {
 private fun VpnClientCard(
   client: VpnClient,
   isInstalled: Boolean,
-  isLastUsed: Boolean,
   onClick: () -> Unit,
 ) {
   val mono = LocalMonoTokens.current
@@ -371,10 +365,10 @@ private fun VpnClientCard(
       Modifier.fillMaxWidth()
         .heightIn(min = 66.dp)
         .clip(controlShape)
-        .background(if (isInstalled || isLastUsed) mono.cardMutedSurface else mono.cardSurface)
+        .background(if (isInstalled) mono.cardMutedSurface else mono.cardSurface)
         .border(
-          width = if (isLastUsed) 1.5.dp else 1.dp,
-          color = if (isLastUsed) MaterialTheme.colorScheme.onBackground else mono.border,
+          width = 1.dp,
+          color = mono.border,
           shape = controlShape,
         )
         .clickable(onClick = onClick)
@@ -446,14 +440,6 @@ private fun VpnClientCard(
           color =
             if (isInstalled) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-      if (isLastUsed) {
-        Text(
-          text = stringResource(R.string.vpn_picker_last_used),
-          fontSize = 10.sp,
-          fontWeight = FontWeight.Medium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
