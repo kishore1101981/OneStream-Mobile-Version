@@ -88,10 +88,13 @@ private val AppleHelloFontFamily = FontFamily(Font(R.font.sacramento, FontWeight
 internal fun OneStreamEasterEggDialog(
   installedVersion: String,
   isVpnActive: Boolean,
+  serverUrl: String,
+  selectedVpnClient: VpnClient,
   onDismiss: () -> Unit,
 ) {
   val context = LocalContext.current
   val effectiveVpnActive = remember(isVpnActive) { isVpnActive || VpnHelper.isVpnConnected(context) }
+  val vpnClientLabel = stringResource(selectedVpnClient.labelRes)
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -105,8 +108,9 @@ internal fun OneStreamEasterEggDialog(
   ) {
     OneStreamEasterEggContent(
       installedVersion = installedVersion,
-      showBoydLogo = false,
       isVpnActive = effectiveVpnActive,
+      serverUrl = serverUrl,
+      vpnClientLabel = vpnClientLabel,
       onOpenLinkedIn = { url ->
         runCatching {
           context.startActivity(
@@ -122,12 +126,13 @@ internal fun OneStreamEasterEggDialog(
 @Composable
 private fun OneStreamEasterEggContent(
   installedVersion: String,
-  showBoydLogo: Boolean,
   isVpnActive: Boolean,
+  serverUrl: String,
+  vpnClientLabel: String,
   onOpenLinkedIn: (String) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  // Page 0: CEO / Boyd Greeting + cursive hello  |  Page 1: App Developer Info
+  // Page 0: OneStream CEO + hello  |  Page 1: Company VPN Logo  |  Page 2: App Developer Info
   var currentPage by remember { mutableIntStateOf(0) }
   var showHero by remember { mutableStateOf(false) }
   var showHello by remember { mutableStateOf(false) }
@@ -138,8 +143,8 @@ private fun OneStreamEasterEggContent(
   BackHandler {
     if (activePhotoStyle != null) {
       activePhotoStyle = null
-    } else if (currentPage == 1) {
-      currentPage = 0
+    } else if (currentPage > 0) {
+      currentPage -= 1
     } else {
       onDismiss()
     }
@@ -194,11 +199,10 @@ private fun OneStreamEasterEggContent(
       ) {
         Text(
           text =
-            if (currentPage == 0) {
-              if (showBoydLogo) stringResource(R.string.easter_egg_page_boyd)
-              else stringResource(R.string.easter_egg_page_ceo)
-            } else {
-              stringResource(R.string.easter_egg_developer_eyebrow)
+            when (currentPage) {
+              0 -> stringResource(R.string.easter_egg_page_ceo)
+              1 -> stringResource(R.string.easter_egg_page_vpn)
+              else -> stringResource(R.string.easter_egg_developer_eyebrow)
             },
           color = Color.White.copy(alpha = 0.62f),
           fontSize = 11.sp,
@@ -210,7 +214,7 @@ private fun OneStreamEasterEggContent(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          repeat(2) { idx ->
+          repeat(3) { idx ->
             val selected = currentPage == idx
             Box(
               modifier =
@@ -249,64 +253,26 @@ private fun OneStreamEasterEggContent(
           label = "easter_egg_page_transition",
           modifier = Modifier.fillMaxSize(),
         ) { page ->
-          if (page == 0) {
-            // Page 1: CEO Portrait (or Boyd Logo when VPN is connected) + Apple-style cursive hello
-            Column(
-              modifier =
-                Modifier.fillMaxSize()
-                  .verticalScroll(rememberScrollState())
-                  .padding(horizontal = 24.dp, vertical = 16.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.Center,
-            ) {
-              AnimatedVisibility(
-                visible = showHero,
-                enter =
-                  fadeIn(tween(520)) +
-                    scaleIn(
-                      initialScale = 0.86f,
-                      animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-                    ),
+          when (page) {
+            0 -> {
+              // Page 0: OneStream CEO Portrait + Apple-style cursive hello
+              Column(
+                modifier =
+                  Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
               ) {
-                if (showBoydLogo) {
-                  Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.testTag("easter_egg_boyd_logo"),
-                  ) {
-                    Box(
-                      modifier =
-                        Modifier.fillMaxWidth()
-                          .widthIn(max = 310.dp)
-                          .clip(RoundedCornerShape(18.dp))
-                          .background(Color.White)
-                          .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                          .padding(horizontal = 18.dp, vertical = 14.dp),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      Image(
-                        painter = painterResource(id = R.drawable.img_boyd_logo_1797779753798),
-                        contentDescription = stringResource(R.string.easter_egg_boyd_desc),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                      )
-                    }
-                    Box(
-                      modifier =
-                        Modifier.clip(CircleShape)
-                          .background(Color.White.copy(alpha = 0.12f))
-                          .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                          .padding(horizontal = 14.dp, vertical = 5.dp),
-                    ) {
-                      Text(
-                        text = stringResource(R.string.vpn_chip_connected),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                      )
-                    }
-                  }
-                } else {
+                AnimatedVisibility(
+                  visible = showHero,
+                  enter =
+                    fadeIn(tween(520)) +
+                      scaleIn(
+                        initialScale = 0.86f,
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                      ),
+                ) {
                   Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -372,7 +338,6 @@ private fun OneStreamEasterEggContent(
                     }
                   }
                 }
-              }
 
               Spacer(modifier = Modifier.height(10.dp))
 
@@ -430,13 +395,49 @@ private fun OneStreamEasterEggContent(
               Spacer(modifier = Modifier.height(20.dp))
 
               PageSwitchPill(
-                label = stringResource(R.string.easter_egg_view_developer),
+                label = stringResource(R.string.easter_egg_view_vpn),
                 isBack = false,
                 onClick = { currentPage = 1 },
               )
             }
-          } else {
-            // Page 2: Dedicated App Developer Page
+            }
+            1 -> {
+              // Page 1: Connected Company VPN Logo Tab
+              Column(
+                modifier =
+                  Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+              ) {
+                CompanyVpnTabCard(
+                  isVpnActive = isVpnActive,
+                  serverUrl = serverUrl,
+                  vpnClientLabel = vpnClientLabel,
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  PageSwitchPill(
+                    label = stringResource(R.string.easter_egg_back_to_ceo),
+                    isBack = true,
+                    onClick = { currentPage = 0 },
+                  )
+                  PageSwitchPill(
+                    label = stringResource(R.string.easter_egg_view_developer),
+                    isBack = false,
+                    onClick = { currentPage = 2 },
+                  )
+                }
+              }
+            }
+            else -> {
+              // Page 2: Dedicated App Developer Page
             Column(
               modifier =
                 Modifier.fillMaxSize()
@@ -554,10 +555,11 @@ private fun OneStreamEasterEggContent(
               Spacer(modifier = Modifier.height(22.dp))
 
               PageSwitchPill(
-                label = stringResource(R.string.easter_egg_back_to_greeting),
+                label = stringResource(R.string.easter_egg_back_to_vpn),
                 isBack = true,
-                onClick = { currentPage = 0 },
+                onClick = { currentPage = 1 },
               )
+            }
             }
           }
         }

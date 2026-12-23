@@ -44,6 +44,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.76",
+      buildCode = 76,
+      title = "Dedicated Company VPN Tab in Easter Egg",
+      changes =
+        listOf(
+          "Added a new Company VPN tab in the easter egg between Leadership (CEO) and App Developer",
+          "When connected to VPN, automatically displays the Boyd logo for Boyd servers or fetches the matching company logo from the connected OneStream server domain",
+          "Shows a clear VPN Disconnected status card and selected VPN client name when no VPN tunnel is active",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.75",
       buildCode = 75,
       title = "CEO Easter Egg Fix & Fit-to-Page Workspace",

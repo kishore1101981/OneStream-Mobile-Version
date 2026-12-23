@@ -166,6 +166,12 @@
     <string name="easter_egg_replay">Replay</string>
     <string name="easter_egg_page_ceo">LEADERSHIP</string>
     <string name="easter_egg_page_boyd">BOYD CORPORATION</string>
+    <string name="easter_egg_page_vpn">COMPANY VPN</string>
+    <string name="easter_egg_view_vpn">Company VPN</string>
+    <string name="easter_egg_back_to_ceo">CEO</string>
+    <string name="easter_egg_back_to_vpn">Back to VPN</string>
+    <string name="easter_egg_vpn_disconnected_body">Connect your organization\'s VPN and this tab will automatically show the matching company logo for your OneStream server.</string>
+    <string name="easter_egg_vpn_selected_client">Selected VPN: %1$s</string>
     <string name="easter_egg_view_developer">App Developer</string>
     <string name="easter_egg_back_to_greeting">Back to Greeting</string>
     <string name="menu_whats_new">What\'s New</string>

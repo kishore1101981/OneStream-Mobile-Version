@@ -579,6 +579,8 @@ fun OneStreamApp(
       OneStreamEasterEggDialog(
         installedVersion = installedVersion,
         isVpnActive = isVpnActive,
+        serverUrl = serverInput,
+        selectedVpnClient = selectedVpnClient,
         onDismiss = { showEasterEgg = false },
       )
     }
