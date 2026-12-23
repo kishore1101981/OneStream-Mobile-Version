@@ -375,7 +375,7 @@ object GitHubUpdater {
       .mapNotNull { segment -> segment.takeWhile { it.isDigit() }.toIntOrNull() }
   }
 
-  private fun isRemoteNewer(remoteVersion: String, localVersion: String): Boolean {
+  internal fun isRemoteNewer(remoteVersion: String, localVersion: String): Boolean {
     val remote = parseVersionParts(remoteVersion)
     val local = parseVersionParts(localVersion)
     if (remote.isEmpty() || local.isEmpty()) return false

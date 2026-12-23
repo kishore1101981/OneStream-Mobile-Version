@@ -69,3 +69,46 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: OneStream Mobile v${{ steps.version.outputs.version }}
           files: app/build/outputs/apk/debug/*.apk
+
+      - name: Send Instant Update Push (FCM)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "Skipping FCM push: FIREBASE_SERVICE_ACCOUNT secret is not configured."
+            exit 0
+          fi
+          pip install --quiet google-auth requests
+          python3 - <<'PY'
+          import json, os, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          info = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
+          project_id = info["project_id"]
+          version = os.environ["RELEASE_VERSION"]
+          creds = service_account.Credentials.from_service_account_info(
+              info,
+              scopes=["https://www.googleapis.com/auth/firebase.messaging"],
+          )
+          creds.refresh(Request())
+          resp = requests.post(
+              f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send",
+              headers={"Authorization": f"Bearer {creds.token}"},
+              json={
+                  "message": {
+                      "topic": "onestream_updates",
+                      "data": {
+                          "tag_name": f"v{version}",
+                          "version": version,
+                      },
+                      "android": {"priority": "HIGH"},
+                  }
+              },
+              timeout=20,
+          )
+          print("FCM status:", resp.status_code, resp.text)
+          resp.raise_for_status()
+          PY

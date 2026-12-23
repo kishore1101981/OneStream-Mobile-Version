@@ -44,6 +44,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.78",
+      buildCode = 78,
+      title = "Firebase Cloud Messaging Instant Update Push",
+      changes =
+        listOf(
+          "Connected Firebase Cloud Messaging (project onestream-f9108) using the provided google-services.json",
+          "Automatically subscribes devices to the onestream_updates topic so newer release notifications arrive in seconds",
+          "Verifies pushed versions against the installed version so devices already up to date aren't alerted unnecessarily",
+          "Added an optional FCM push step to GitHub Actions after each release (runs automatically once FIREBASE_SERVICE_ACCOUNT secret is added)",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.77",
       buildCode = 77,
       title = "Faster Background Update Checks",

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "355379384677",
+    "project_id": "onestream-f9108",
+    "storage_bucket": "onestream-f9108.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:355379384677:android:0c721bd4ba0919905b118c",
+        "android_client_info": {
+          "package_name": "com.aistudio.onestream.kmxqvp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCp8CKcatKOegK3b0YTwkC-ydPBoW10ALw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

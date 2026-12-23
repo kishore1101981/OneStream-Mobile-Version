@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     UpdateNotifier.createChannel(this)
     UpdateNotifier.schedulePeriodicUpdateCheck(this)
+    OneStreamMessagingService.subscribeToUpdatesTopic()
     consumeOpenUpdateIntent(intent)
     enableEdgeToEdge()
     setContent {
