@@ -44,6 +44,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.80",
+      buildCode = 80,
+      title = "Universal VPN Disconnect & Logoff Check",
+      changes =
+        listOf(
+          "Updated Disconnect to handle all supported enterprise VPN clients (not just Cisco) and fall back to Android VPN Settings for any other VPN provider",
+          "Added server-side OneStream web logout before clearing local WebView cookies and exiting",
+          "Added a double-check confirmation dialog on Log Off whenever a VPN tunnel is still active so VPN can be disconnected first before exiting the app",
+          "Automatically completes exit once the active VPN disconnects",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.79",
       buildCode = 79,
       title = "Zero-Bloat Chime Sound Effects",

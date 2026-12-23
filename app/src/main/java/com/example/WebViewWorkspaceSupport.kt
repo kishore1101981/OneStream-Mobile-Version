@@ -153,6 +153,40 @@ object OneStreamWebConfig {
     runCatching { CookieManager.getInstance().flush() }
   }
 
+  fun triggerServerLogoff(webView: WebView?, serverUrl: String?) {
+    if (webView == null) return
+    val baseOrigin =
+      runCatching {
+        val raw = serverUrl?.takeIf { it.isNotBlank() } ?: webView.url ?: return@runCatching ""
+        val uri = android.net.Uri.parse(raw)
+        if (!uri.scheme.isNullOrBlank() && !uri.host.isNullOrBlank()) "${uri.scheme}://${uri.host}" else ""
+      }.getOrDefault("")
+
+    val js =
+      """
+      (function() {
+        try {
+          var candidates = document.querySelectorAll('a, button, [role="menuitem"], [role="button"]');
+          for (var i = 0; i < candidates.length; i++) {
+            var el = candidates[i];
+            var txt = ((el.innerText || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '')).toLowerCase();
+            if (txt.indexOf('log off') >= 0 || txt.indexOf('logoff') >= 0 || txt.indexOf('log out') >= 0 || txt.indexOf('logout') >= 0 || txt.indexOf('sign out') >= 0) {
+              el.click();
+              break;
+            }
+          }
+          var origin = '$baseOrigin';
+          if (origin) {
+            fetch(origin + '/OneStreamWeb/Logoff', { method: 'POST', credentials: 'include' }).catch(function(){});
+            fetch(origin + '/logoff', { method: 'GET', credentials: 'include' }).catch(function(){});
+            fetch(origin + '/logout', { method: 'GET', credentials: 'include' }).catch(function(){});
+          }
+        } catch (e) {}
+      })();
+      """.trimIndent()
+    runCatching { webView.evaluateJavascript(js, null) }
+  }
+
   fun clearAllSessionData(webViews: List<WebView>) {
     CookieManager.getInstance().apply {
       removeAllCookies(null)

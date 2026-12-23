@@ -26,6 +26,13 @@
     <string name="vpn_dialog_message">OneStream Cloud requires an active VPN connection. Please install %1$s from Google Play and connect before signing in.</string>
     <string name="vpn_dialog_install">Open Play Store</string>
     <string name="vpn_dialog_cancel">Cancel</string>
+    <string name="logoff_vpn_check_title">Disconnect VPN &amp; Log Off?</string>
+    <string name="logoff_vpn_check_message">You\'re still connected to a VPN. OneStream will sign out of your session, disconnect your VPN first, and then exit the app.</string>
+    <string name="logoff_vpn_check_confirm">Disconnect VPN &amp; Exit</string>
+    <string name="logoff_vpn_check_exit_only">Exit Only</string>
+    <string name="logoff_vpn_waiting_status">Waiting for VPN to disconnect before exiting…</string>
+    <string name="vpn_disconnect_opened_settings">Please turn off your VPN in Settings. OneStream will exit automatically once disconnected.</string>
+    <string name="vpn_disconnect_opened_app">Please disconnect %1$s. OneStream will exit automatically once disconnected.</string>
     <string name="vpn_picker_title">Choose VPN Client</string>
     <string name="vpn_picker_subtitle">Connect with a VPN app or open Android VPN Settings for any provider.</string>
     <string name="vpn_picker_unreachable_hint">Couldn\'t reach the server directly. Turn on your organization\'s VPN below and OneStream will connect automatically.</string>

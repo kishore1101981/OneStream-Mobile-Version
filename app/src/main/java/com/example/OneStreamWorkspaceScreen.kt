@@ -86,6 +86,7 @@ internal fun OneStreamWorkspaceScreen(
   onVersionClick: () -> Unit,
   onBrandTripleTap: () -> Unit = {},
   onOpenWhatsNew: () -> Unit = {},
+  onActiveWebViewChanged: (WebView?) -> Unit = {},
   onLogoff: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -396,6 +397,10 @@ internal fun OneStreamWorkspaceScreen(
 
   val currentWebView = webViewStack.lastOrNull()
 
+  LaunchedEffect(currentWebView) {
+    onActiveWebViewChanged(currentWebView)
+  }
+
   val closeTopPopup: () -> Unit = {
     if (webViewStack.size > 1) {
       val top = webViewStack.removeAt(webViewStack.lastIndex)
@@ -404,16 +409,12 @@ internal fun OneStreamWorkspaceScreen(
   }
 
   val performLogoff: () -> Unit = {
-    OneStreamWebConfig.clearAllSessionData(webViewStack.toList())
-    webViewStack.toList().forEach { view ->
-      OneStreamWebConfig.safeDestroy(view)
-    }
-    webViewStack.clear()
     onLogoff()
   }
 
   DisposableEffect(targetUrl) {
     onDispose {
+      onActiveWebViewChanged(null)
       webViewStack.toList().forEach { view ->
         OneStreamWebConfig.safeDestroy(view)
       }

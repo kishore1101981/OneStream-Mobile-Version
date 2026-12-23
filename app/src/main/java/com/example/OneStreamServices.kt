@@ -182,6 +182,14 @@ sealed class VpnCheckResult {
   data class NotInstalled(val client: VpnClient) : VpnCheckResult()
 }
 
+sealed class VpnDisconnectResult {
+  data object AlreadyDisconnected : VpnDisconnectResult()
+  data object SilentDisconnectSent : VpnDisconnectResult()
+  data class OpenedVpnClient(val client: VpnClient) : VpnDisconnectResult()
+  data object OpenedSystemSettings : VpnDisconnectResult()
+  data object Failed : VpnDisconnectResult()
+}
+
 object VpnHelper {
   fun isVpnConnected(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
@@ -259,18 +267,11 @@ object VpnHelper {
     }
   }
 
-  fun disconnectVpn(
-    context: Context,
-    preferredClient: VpnClient = OneStreamDefaults.getLastVpnClient(context),
-  ): Boolean {
-    if (!isVpnConnected(context)) return false
-    if (preferredClient == VpnClient.GLOBAL_PROTECT) {
-      val gpIntent = context.packageManager.getLaunchIntentForPackage(VpnClient.GLOBAL_PROTECT.packageName)
-      if (gpIntent != null) {
-        gpIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(gpIntent) }.isSuccess
-      }
-    }
+  fun getInstalledClients(context: Context): List<VpnClient> {
+    return VpnClient.entries.filter { isClientInstalled(context, it) }
+  }
+
+  private fun tryCiscoSilentDisconnect(context: Context): Boolean {
     val targetedDisconnect =
       Intent(Intent.ACTION_VIEW, Uri.parse("anyconnect://disconnect")).apply {
         setPackage(OneStreamDefaults.CISCO_PACKAGE_NAME)
@@ -286,16 +287,54 @@ object VpnHelper {
     if (genericDisconnect.resolveActivity(context.packageManager) != null) {
       return runCatching { context.startActivity(genericDisconnect) }.isSuccess
     }
-    val fallbackClient =
-      if (preferredClient == VpnClient.CISCO) VpnClient.GLOBAL_PROTECT else VpnClient.CISCO
-    val fallbackIntent =
-      context.packageManager.getLaunchIntentForPackage(preferredClient.packageName)
-        ?: context.packageManager.getLaunchIntentForPackage(fallbackClient.packageName)
-    if (fallbackIntent != null) {
-      fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      return runCatching { context.startActivity(fallbackIntent) }.isSuccess
-    }
     return false
+  }
+
+  fun disconnectVpn(
+    context: Context,
+    preferredClient: VpnClient = OneStreamDefaults.getLastVpnClient(context),
+  ): VpnDisconnectResult {
+    if (!isVpnConnected(context)) return VpnDisconnectResult.AlreadyDisconnected
+
+    // 1. Only Cisco Secure Client exposes a silent disconnect deep-link on Android
+    val installedClients = getInstalledClients(context)
+    if (
+      (preferredClient == VpnClient.CISCO || installedClients == listOf(VpnClient.CISCO)) &&
+        tryCiscoSilentDisconnect(context)
+    ) {
+      return VpnDisconnectResult.SilentDisconnectSent
+    }
+
+    // 2. Open the user's preferred VPN app (works for GlobalProtect, FortiClient, Zscaler, Ivanti, etc.)
+    val preferredIntent = resolveLaunchIntent(context, preferredClient)
+    if (preferredIntent != null) {
+      preferredIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (runCatching { context.startActivity(preferredIntent) }.isSuccess) {
+        return VpnDisconnectResult.OpenedVpnClient(preferredClient)
+      }
+    }
+
+    // 3. Fallback to any other installed enterprise VPN client
+    for (client in installedClients) {
+      if (client == preferredClient) continue
+      if (client == VpnClient.CISCO && tryCiscoSilentDisconnect(context)) {
+        return VpnDisconnectResult.SilentDisconnectSent
+      }
+      val intent = resolveLaunchIntent(context, client)
+      if (intent != null) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) {
+          return VpnDisconnectResult.OpenedVpnClient(client)
+        }
+      }
+    }
+
+    // 4. Universal fallback: open Android VPN Settings so user can disconnect any VPN provider
+    return if (openSystemVpnSettings(context)) {
+      VpnDisconnectResult.OpenedSystemSettings
+    } else {
+      VpnDisconnectResult.Failed
+    }
   }
 
   fun openSystemVpnSettings(context: Context): Boolean {

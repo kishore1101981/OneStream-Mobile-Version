@@ -32,7 +32,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -138,8 +144,11 @@ fun OneStreamApp(
   var isVpnActive by remember(context) { mutableStateOf(VpnHelper.isVpnConnected(context)) }
   val lastKnownVpnState = remember(context) { AtomicBoolean(VpnHelper.isVpnConnected(context)) }
   var pendingConnectAfterVpn by remember { mutableStateOf(false) }
+  var pendingExitAfterVpnDisconnect by remember { mutableStateOf(false) }
+  var showLogoffVpnDialog by remember { mutableStateOf(false) }
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
+  var activeWorkspaceWebView by remember { mutableStateOf<WebView?>(null) }
   var statusBanner by remember { mutableStateOf<StatusBanner?>(null) }
   var selectedVpnClient by remember(context) { mutableStateOf(OneStreamDefaults.getLastVpnClient(context)) }
   var showVpnConnectPage by remember { mutableStateOf(false) }
@@ -317,7 +326,20 @@ fun OneStreamApp(
     }
   }
 
-  // Real-time VPN state observer so Connect never requires a second click after VPN connects
+  val finishExitNow: (Boolean) -> Unit = { playLogoutChime ->
+    pendingExitAfterVpnDisconnect = false
+    showLogoffVpnDialog = false
+    onMarkExitHandled()
+    if (playLogoutChime) {
+      OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
+    }
+    scope.launch {
+      delay(300L)
+      exitAppCleanly(context)
+    }
+  }
+
+  // Real-time VPN state observer so Connect & Disconnect react automatically across all VPN apps
   DisposableEffect(context) {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     val request =
@@ -348,6 +370,9 @@ fun OneStreamApp(
             if (wasActive && !vpnNow) {
               OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
             }
+            if (pendingExitAfterVpnDisconnect && !vpnNow) {
+              finishExitNow(false)
+            }
           }
         }
       }
@@ -366,6 +391,10 @@ fun OneStreamApp(
           OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
         } else if (wasActive && !vpnNow) {
           OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+        }
+        if (pendingExitAfterVpnDisconnect && !vpnNow) {
+          finishExitNow(false)
+          return@LifecycleEventObserver
         }
         if (vpnNow && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
           performServerConnect(false)
@@ -403,26 +432,77 @@ fun OneStreamApp(
     showVpnConnectPage = true
   }
 
-  val disconnectVpnAndExit: () -> Unit = {
+  val clearOneStreamSession: suspend () -> Unit = {
     pendingConnectAfterVpn = false
+    val liveWebView = activeWorkspaceWebView ?: preloadedWebView
+    if (liveWebView != null) {
+      OneStreamWebConfig.triggerServerLogoff(liveWebView, activeWorkspaceUrl ?: serverInput)
+      delay(260L)
+      OneStreamWebConfig.clearAllSessionData(listOfNotNull(activeWorkspaceWebView, preloadedWebView))
+    } else {
+      OneStreamWebConfig.clearAllSessionData(emptyList())
+    }
+    activeWorkspaceWebView = null
     activeWorkspaceUrl = null
     isConnected = false
-    preloadedWebView?.let { wv ->
-      OneStreamWebConfig.clearAllSessionData(listOf(wv))
-    }
     disposePreloadedWebView()
-    onMarkExitHandled()
-    OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
-    val vpnWasOn = lastKnownVpnState.getAndSet(false)
-    isVpnActive = false
-    VpnHelper.disconnectVpn(context, selectedVpnClient)
+  }
+
+  val disconnectVpnAndExit: () -> Unit = {
+    showLogoffVpnDialog = false
     scope.launch {
-      if (vpnWasOn) {
-        delay(220L)
-        OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+      clearOneStreamSession()
+      val vpnCurrentlyOn = VpnHelper.isVpnConnected(context)
+      if (!vpnCurrentlyOn) {
+        lastKnownVpnState.set(false)
+        isVpnActive = false
+        finishExitNow(true)
+      } else {
+        OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
+        when (val result = VpnHelper.disconnectVpn(context, selectedVpnClient)) {
+          is VpnDisconnectResult.AlreadyDisconnected -> {
+            lastKnownVpnState.set(false)
+            isVpnActive = false
+            finishExitNow(false)
+          }
+          is VpnDisconnectResult.SilentDisconnectSent -> {
+            lastKnownVpnState.set(false)
+            isVpnActive = false
+            onMarkExitHandled()
+            delay(220L)
+            OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+            delay(280L)
+            exitAppCleanly(context)
+          }
+          is VpnDisconnectResult.OpenedVpnClient -> {
+            pendingExitAfterVpnDisconnect = true
+            val name = context.getString(result.client.labelRes)
+            statusBanner =
+              StatusBanner(context.getString(R.string.vpn_disconnect_opened_app, name), StatusKind.NEUTRAL)
+          }
+          is VpnDisconnectResult.OpenedSystemSettings -> {
+            pendingExitAfterVpnDisconnect = true
+            statusBanner =
+              StatusBanner(context.getString(R.string.vpn_disconnect_opened_settings), StatusKind.NEUTRAL)
+          }
+          is VpnDisconnectResult.Failed -> {
+            finishExitNow(false)
+          }
+        }
       }
-      delay(280L)
-      exitAppCleanly(context)
+    }
+  }
+
+  val requestLogoff: () -> Unit = {
+    val vpnNow = VpnHelper.isVpnConnected(context)
+    isVpnActive = vpnNow
+    if (vpnNow) {
+      showLogoffVpnDialog = true
+    } else {
+      scope.launch {
+        clearOneStreamSession()
+        finishExitNow(true)
+      }
     }
   }
 
@@ -476,7 +556,7 @@ fun OneStreamApp(
         onConnectClick = onConnectClick,
         onDisconnectClick = disconnectVpnAndExit,
         onLogonClick = onLogonClick,
-        onLogoffClick = disconnectVpnAndExit,
+        onLogoffClick = requestLogoff,
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onBrandTripleTap = { showEasterEgg = true },
         onOpenWhatsNew = { showWhatsNewDialog = true },
@@ -491,7 +571,8 @@ fun OneStreamApp(
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onBrandTripleTap = { showEasterEgg = true },
         onOpenWhatsNew = { showWhatsNewDialog = true },
-        onLogoff = disconnectVpnAndExit,
+        onActiveWebViewChanged = { activeWorkspaceWebView = it },
+        onLogoff = requestLogoff,
       )
       }
     }
@@ -612,6 +693,36 @@ fun OneStreamApp(
         serverUrl = serverInput,
         selectedVpnClient = selectedVpnClient,
         onDismiss = { showEasterEgg = false },
+      )
+    }
+
+    if (showLogoffVpnDialog) {
+      AlertDialog(
+        onDismissRequest = { showLogoffVpnDialog = false },
+        title = { Text(stringResource(R.string.logoff_vpn_check_title)) },
+        text = { Text(stringResource(R.string.logoff_vpn_check_message)) },
+        confirmButton = {
+          Button(
+            onClick = disconnectVpnAndExit,
+            modifier = Modifier.testTag("logoff_disconnect_vpn_confirm"),
+          ) {
+            Text(stringResource(R.string.logoff_vpn_check_confirm))
+          }
+        },
+        dismissButton = {
+          TextButton(
+            onClick = {
+              showLogoffVpnDialog = false
+              scope.launch {
+                clearOneStreamSession()
+                finishExitNow(true)
+              }
+            },
+            modifier = Modifier.testTag("logoff_exit_only_button"),
+          ) {
+            Text(stringResource(R.string.logoff_vpn_check_exit_only))
+          }
+        },
       )
     }
   }
