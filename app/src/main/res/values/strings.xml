@@ -94,6 +94,8 @@
     <string name="action_more_options_desc">Workspace Options</string>
     <string name="menu_switch_to_mobile">Switch to Mobile View</string>
     <string name="menu_switch_to_desktop">Switch to Desktop View</string>
+    <string name="menu_fit_to_page_on">Fit to Page (On)</string>
+    <string name="menu_fit_to_page_off">Fit to Page (Off)</string>
     <string name="menu_reload_workspace">Reload Workspace</string>
     <string name="menu_check_updates">Check Updates (v%1$s)</string>
     <string name="workspace_popup_subtitle">Window %1$d</string>

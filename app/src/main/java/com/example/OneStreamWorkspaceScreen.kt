@@ -93,8 +93,9 @@ internal fun OneStreamWorkspaceScreen(
   val mono = LocalMonoTokens.current
   val webBgColor = MaterialTheme.colorScheme.background.toArgb()
 
-  // Default to Mobile View (matches OneStream's responsive mobile UI and avoids heavy desktop WASM stalls)
+  // Default to Mobile UA with Fit-to-Page viewport so wide OneStream grids fit horizontally without desktop WASM stalls
   var isDesktopMode by remember { mutableStateOf(false) }
+  var fitToPage by remember { mutableStateOf(true) }
   var loadProgress by remember { mutableFloatStateOf(0f) }
   var isPageLoading by remember { mutableStateOf(true) }
   var hasCompletedInitialLoad by remember(targetUrl) { mutableStateOf(false) }
@@ -132,7 +133,7 @@ internal fun OneStreamWorkspaceScreen(
       overScrollMode = View.OVER_SCROLL_NEVER
       isVerticalScrollBarEnabled = true
       isHorizontalScrollBarEnabled = true
-      OneStreamWebConfig.applySettings(this, isDesktopMode)
+      OneStreamWebConfig.applySettings(this, isDesktopMode, fitToPage)
 
       webViewClient =
         object : WebViewClient() {
@@ -148,6 +149,7 @@ internal fun OneStreamWorkspaceScreen(
           override fun onPageCommitVisible(view: WebView?, url: String?) {
             if (view === webViewStack.lastOrNull() && loadErrorMessage == null && !isScheduledRetryPending) {
               hasCompletedInitialLoad = true
+              OneStreamWebConfig.applyFitToPageViewport(view, fitToPage)
             }
           }
 
@@ -162,6 +164,7 @@ internal fun OneStreamWorkspaceScreen(
               if (loadErrorMessage == null) {
                 autoRetryCount = 0
                 hasCompletedInitialLoad = true
+                OneStreamWebConfig.applyFitToPageViewport(view, fitToPage)
               }
             }
           }
@@ -362,7 +365,7 @@ internal fun OneStreamWorkspaceScreen(
 
   createConfiguredWebView = { desktopMode ->
     WebView(context).also { wv ->
-      OneStreamWebConfig.applySettings(wv, desktopMode)
+      OneStreamWebConfig.applySettings(wv, desktopMode, fitToPage)
       attachClients(wv)
     }
   }
@@ -478,6 +481,32 @@ internal fun OneStreamWorkspaceScreen(
                 DropdownMenuItem(
                   text = {
                     Text(
+                      if (fitToPage) stringResource(R.string.menu_fit_to_page_on)
+                      else stringResource(R.string.menu_fit_to_page_off),
+                      fontWeight = if (fitToPage) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                  },
+                  leadingIcon = {
+                    Icon(
+                      painter = painterResource(id = R.drawable.ic_fit_screen),
+                      contentDescription = null,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  },
+                  onClick = {
+                    showOptionsMenu = false
+                    fitToPage = !fitToPage
+                    webViewStack.forEach { wv ->
+                      OneStreamWebConfig.applySettings(wv, isDesktopMode, fitToPage)
+                      OneStreamWebConfig.applyFitToPageViewport(wv, fitToPage)
+                    }
+                  },
+                  modifier = Modifier.testTag("fit_to_page_toggle"),
+                )
+
+                DropdownMenuItem(
+                  text = {
+                    Text(
                       if (isDesktopMode) stringResource(R.string.menu_switch_to_mobile)
                       else stringResource(R.string.menu_switch_to_desktop)
                     )
@@ -496,7 +525,7 @@ internal fun OneStreamWorkspaceScreen(
                     showOptionsMenu = false
                     isDesktopMode = !isDesktopMode
                     webViewStack.forEach { wv ->
-                      OneStreamWebConfig.applySettings(wv, isDesktopMode)
+                      OneStreamWebConfig.applySettings(wv, isDesktopMode, fitToPage)
                     }
                     currentWebView?.reload()
                   },

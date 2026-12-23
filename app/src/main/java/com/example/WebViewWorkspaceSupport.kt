@@ -42,7 +42,11 @@ object OneStreamWebConfig {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
   @SuppressLint("SetJavaScriptEnabled")
-  fun applySettings(webView: WebView, isDesktopMode: Boolean) {
+  fun applySettings(
+    webView: WebView,
+    isDesktopMode: Boolean,
+    fitToPage: Boolean = true,
+  ) {
     val cookieManager = CookieManager.getInstance()
     cookieManager.setAcceptCookie(true)
     cookieManager.setAcceptThirdPartyCookies(webView, true)
@@ -60,6 +64,7 @@ object OneStreamWebConfig {
 
     webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
 
+    val useOverview = fitToPage || isDesktopMode
     webView.settings.apply {
       javaScriptEnabled = true
       domStorageEnabled = true
@@ -70,8 +75,10 @@ object OneStreamWebConfig {
       cacheMode = WebSettings.LOAD_DEFAULT
       javaScriptCanOpenWindowsAutomatically = true
       setSupportMultipleWindows(true)
-      useWideViewPort = isDesktopMode
-      loadWithOverviewMode = isDesktopMode
+      useWideViewPort = useOverview
+      loadWithOverviewMode = useOverview
+      layoutAlgorithm = WebSettings.LayoutAlgorithm.NORMAL
+      textZoom = 100
       setSupportZoom(true)
       builtInZoomControls = true
       displayZoomControls = false
@@ -81,6 +88,65 @@ object OneStreamWebConfig {
         if (isDesktopMode) DESKTOP_USER_AGENT
         else WebSettings.getDefaultUserAgent(webView.context)
     }
+  }
+
+  private fun isIdentityHost(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val lower = url.lowercase()
+    return lower.contains("login.microsoftonline.com") ||
+      lower.contains("login.microsoft.com") ||
+      lower.contains("microsoftonline.com") ||
+      lower.contains("login.live.com") ||
+      lower.contains("okta.com") ||
+      lower.contains("pingidentity.com")
+  }
+
+  fun applyFitToPageViewport(
+    webView: WebView?,
+    fitToPage: Boolean,
+    targetWidthPx: Int = 1280,
+  ) {
+    if (webView == null) return
+    val currentUrl = runCatching { webView.url }.getOrNull()
+    if (isIdentityHost(currentUrl)) return
+
+    val dm = webView.resources.displayMetrics
+    val widthDp =
+      if (webView.width > 0) webView.width / dm.density
+      else dm.widthPixels / dm.density
+    val scale = (widthDp / targetWidthPx.toFloat()).coerceIn(0.25f, 1.0f)
+    val scaleFormatted = String.format(java.util.Locale.US, "%.3f", scale)
+
+    val js =
+      if (fitToPage) {
+        """
+        (function() {
+          try {
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (!meta) {
+              meta = document.createElement('meta');
+              meta.name = 'viewport';
+              (document.head || document.documentElement).appendChild(meta);
+            }
+            if (meta) {
+              meta.setAttribute('content', 'width=$targetWidthPx, initial-scale=$scaleFormatted, minimum-scale=0.2, maximum-scale=5.0, user-scalable=yes');
+            }
+          } catch (e) {}
+        })();
+        """.trimIndent()
+      } else {
+        """
+        (function() {
+          try {
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (meta) {
+              meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes');
+            }
+          } catch (e) {}
+        })();
+        """.trimIndent()
+      }
+    runCatching { webView.evaluateJavascript(js, null) }
   }
 
   fun flushCookies() {

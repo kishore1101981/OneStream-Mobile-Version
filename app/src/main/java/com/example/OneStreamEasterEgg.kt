@@ -105,7 +105,8 @@ internal fun OneStreamEasterEggDialog(
   ) {
     OneStreamEasterEggContent(
       installedVersion = installedVersion,
-      showBoydLogo = effectiveVpnActive,
+      showBoydLogo = false,
+      isVpnActive = effectiveVpnActive,
       onOpenLinkedIn = { url ->
         runCatching {
           context.startActivity(
@@ -122,6 +123,7 @@ internal fun OneStreamEasterEggDialog(
 private fun OneStreamEasterEggContent(
   installedVersion: String,
   showBoydLogo: Boolean,
+  isVpnActive: Boolean,
   onOpenLinkedIn: (String) -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -351,6 +353,22 @@ private fun OneStreamEasterEggContent(
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                       )
+                    }
+                    if (isVpnActive) {
+                      Box(
+                        modifier =
+                          Modifier.clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                      ) {
+                        Text(
+                          text = stringResource(R.string.vpn_chip_connected),
+                          color = Color.White,
+                          fontSize = 12.sp,
+                          fontWeight = FontWeight.Medium,
+                        )
+                      }
                     }
                   }
                 }

@@ -44,6 +44,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.75",
+      buildCode = 75,
+      title = "CEO Easter Egg Fix & Fit-to-Page Workspace",
+      changes =
+        listOf(
+          "Fixed the easter egg so OneStream CEO Tom Shea's portrait and details always appear instead of being replaced by the Boyd logo when VPN is connected",
+          "Enabled Fit-to-Page viewport scaling by default inside OneStream so wide screens like Transformation Rules and data grids fit horizontally without vertical text wrapping",
+          "Added a Fit to Page toggle in the workspace menu while keeping Microsoft SSO sign-in screens large and readable",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.74",
       buildCode = 74,
       title = "Full-Width Brand Logo Header",
