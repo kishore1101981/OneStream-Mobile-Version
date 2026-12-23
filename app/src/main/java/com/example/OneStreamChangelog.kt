@@ -54,6 +54,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.85",
+      buildCode = 85,
+      title = "Instant Logoff & Exit to Home Screen",
+      changes =
+        listOf(
+          "Removed the Logoff VPN confirmation dialog so pressing Logoff immediately logs out, exits, and returns straight to the Home screen",
+          "Updated Disconnect so it no longer opens a VPN app or VPN Settings—instead disconnecting cleanly, wiping all session memory, and returning to the Home screen",
+          "Enhanced clean exit transition so OneStream opens the Android Home launcher before removing the task and clearing process memory",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.84",
       buildCode = 84,
       title = "Worldwide Company Selector & Auto Server URL",

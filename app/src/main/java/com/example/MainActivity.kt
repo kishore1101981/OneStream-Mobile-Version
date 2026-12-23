@@ -11,11 +11,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -32,11 +28,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,8 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -101,17 +91,22 @@ private tailrec fun Context.findActivity(): Activity? =
     else -> null
   }
 
-private fun exitAppCleanly(context: Context, goToHomeScreen: Boolean = true) {
+private suspend fun exitAppCleanly(context: Context) {
   val activity = context.findActivity()
-  if (goToHomeScreen) {
-    val homeIntent =
-      Intent(Intent.ACTION_MAIN).apply {
-        addCategory(Intent.CATEGORY_HOME)
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-      }
-    runCatching { context.startActivity(homeIntent) }
+  val homeIntent =
+    Intent(Intent.ACTION_MAIN).apply {
+      addCategory(Intent.CATEGORY_HOME)
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    }
+  runCatching {
+    if (activity != null) {
+      activity.startActivity(homeIntent)
+    } else {
+      context.startActivity(homeIntent)
+    }
   }
   activity?.finishAndRemoveTask()
+  delay(180L)
   android.os.Process.killProcess(android.os.Process.myPid())
   kotlin.system.exitProcess(0)
 }
@@ -151,8 +146,6 @@ fun OneStreamApp(
   val lastKnownVpnState = remember(context) { AtomicBoolean(VpnHelper.isVpnConnected(context)) }
   val isExiting = remember { AtomicBoolean(false) }
   var pendingConnectAfterVpn by remember { mutableStateOf(false) }
-  var pendingExitAfterVpnDisconnect by remember { mutableStateOf(false) }
-  var showLogoffVpnDialog by remember { mutableStateOf(false) }
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
   var preloadedWebView by remember { mutableStateOf<WebView?>(null) }
   var activeWorkspaceWebView by remember { mutableStateOf<WebView?>(null) }
@@ -296,23 +289,7 @@ fun OneStreamApp(
     }
   }
 
-  val finishExitNow: (Boolean) -> Unit = { playLogoutChime ->
-    if (!isExiting.compareAndSet(false, true)) {
-      // Exit already in progress
-    } else {
-      pendingExitAfterVpnDisconnect = false
-      showLogoffVpnDialog = false
-      val isInForeground =
-        lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-      if (playLogoutChime) {
-        OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
-      }
-      scope.launch {
-        delay(480L)
-        exitAppCleanly(context, goToHomeScreen = isInForeground)
-      }
-    }
-  }
+
 
   // Real-time VPN state observer so Connect & Disconnect react automatically across all VPN apps
   DisposableEffect(context) {
@@ -345,9 +322,6 @@ fun OneStreamApp(
             if (wasActive && !vpnNow) {
               OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
             }
-            if (pendingExitAfterVpnDisconnect && !vpnNow) {
-              finishExitNow(false)
-            }
           }
         }
       }
@@ -366,10 +340,6 @@ fun OneStreamApp(
           OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
         } else if (wasActive && !vpnNow) {
           OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
-        }
-        if (pendingExitAfterVpnDisconnect && !vpnNow) {
-          finishExitNow(false)
-          return@LifecycleEventObserver
         }
         if (vpnNow && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
           performServerConnect(false)
@@ -431,69 +401,13 @@ fun OneStreamApp(
     }
   }
 
-  val disconnectVpnAndExit: () -> Unit = {
-    showLogoffVpnDialog = false
-    scope.launch {
-      clearOneStreamSession()
-      val vpnCurrentlyOn = VpnHelper.isVpnConnected(context)
-      if (!vpnCurrentlyOn) {
-        lastKnownVpnState.set(false)
-        isVpnActive = false
-        finishExitNow(true)
-      } else {
-        OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
-        when (val result = VpnHelper.disconnectVpn(context)) {
-          is VpnDisconnectResult.AlreadyDisconnected -> {
-            lastKnownVpnState.set(false)
-            isVpnActive = false
-            finishExitNow(false)
-          }
-          is VpnDisconnectResult.SilentDisconnectSent -> {
-            delay(1_100L)
-            if (!VpnHelper.isVpnConnected(context)) {
-              lastKnownVpnState.set(false)
-              isVpnActive = false
-              OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
-              delay(480L)
-              exitAppCleanly(context, goToHomeScreen = true)
-            } else {
-              pendingExitAfterVpnDisconnect = true
-              VpnHelper.openSystemVpnSettings(context)
-              statusBanner =
-                StatusBanner(
-                  context.getString(R.string.vpn_disconnect_opened_settings),
-                  StatusKind.NEUTRAL,
-                )
-            }
-          }
-          is VpnDisconnectResult.OpenedVpnClient -> {
-            pendingExitAfterVpnDisconnect = true
-            val name = context.getString(result.client.labelRes)
-            statusBanner =
-              StatusBanner(context.getString(R.string.vpn_disconnect_opened_app, name), StatusKind.NEUTRAL)
-          }
-          is VpnDisconnectResult.OpenedSystemSettings -> {
-            pendingExitAfterVpnDisconnect = true
-            statusBanner =
-              StatusBanner(context.getString(R.string.vpn_disconnect_opened_settings), StatusKind.NEUTRAL)
-          }
-          is VpnDisconnectResult.Failed -> {
-            finishExitNow(false)
-          }
-        }
-      }
-    }
-  }
-
-  val requestLogoff: () -> Unit = {
-    val vpnNow = VpnHelper.isVpnConnected(context)
-    isVpnActive = vpnNow
-    if (vpnNow) {
-      showLogoffVpnDialog = true
-    } else {
+  val performInstantExit: () -> Unit = {
+    if (isExiting.compareAndSet(false, true)) {
       scope.launch {
         clearOneStreamSession()
-        finishExitNow(true)
+        OneStreamSoundEffects.play(context, SoundEffect.LOGGED_OUT)
+        delay(480L)
+        exitAppCleanly(context)
       }
     }
   }
@@ -576,9 +490,9 @@ fun OneStreamApp(
           }
         },
         onConnectClick = onConnectClick,
-        onDisconnectClick = disconnectVpnAndExit,
+        onDisconnectClick = performInstantExit,
         onLogonClick = onLogonClick,
-        onLogoffClick = requestLogoff,
+        onLogoffClick = performInstantExit,
         onVersionClick = { checkUpdates(manualTrigger = true) },
         onBrandTripleTap = { showEasterEgg = true },
         onOpenWhatsNew = { showWhatsNewDialog = true },
@@ -594,7 +508,7 @@ fun OneStreamApp(
         onBrandTripleTap = { showEasterEgg = true },
         onOpenWhatsNew = { showWhatsNewDialog = true },
         onActiveWebViewChanged = { activeWorkspaceWebView = it },
-        onLogoff = requestLogoff,
+        onLogoff = performInstantExit,
       )
       }
     }
@@ -713,36 +627,6 @@ fun OneStreamApp(
         isVpnActive = isVpnActive,
         serverUrl = serverInput,
         onDismiss = { showEasterEgg = false },
-      )
-    }
-
-    if (showLogoffVpnDialog) {
-      AlertDialog(
-        onDismissRequest = { showLogoffVpnDialog = false },
-        title = { Text(stringResource(R.string.logoff_vpn_check_title)) },
-        text = { Text(stringResource(R.string.logoff_vpn_check_message)) },
-        confirmButton = {
-          Button(
-            onClick = disconnectVpnAndExit,
-            modifier = Modifier.testTag("logoff_disconnect_vpn_confirm"),
-          ) {
-            Text(stringResource(R.string.logoff_vpn_check_confirm))
-          }
-        },
-        dismissButton = {
-          TextButton(
-            onClick = {
-              showLogoffVpnDialog = false
-              scope.launch {
-                clearOneStreamSession()
-                finishExitNow(true)
-              }
-            },
-            modifier = Modifier.testTag("logoff_exit_only_button"),
-          ) {
-            Text(stringResource(R.string.logoff_vpn_check_exit_only))
-          }
-        },
       )
     }
   }
