@@ -242,70 +242,31 @@ internal fun OneStreamTopBar(
               }
               .testTag("topbar_brand_trigger"),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          OneStreamGlassLogo(size = 32.dp, cornerRadius = 8.dp)
+          OneStreamGlassLogo(size = 40.dp, cornerRadius = 10.dp)
           Column(
-            horizontalAlignment = Alignment.Start,
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
           ) {
             Text(
               text = stringResource(R.string.app_bar_title),
-              fontWeight = FontWeight.Medium,
-              fontSize = 18.sp,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 22.sp,
               letterSpacing = 0.2.sp,
-              lineHeight = 20.sp,
+              lineHeight = 24.sp,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-            val metaText =
-              when {
-                showVersionPill && !subtitle.isNullOrBlank() -> "v$installedVersion • $subtitle"
-                showVersionPill -> "v$installedVersion"
-                !subtitle.isNullOrBlank() -> subtitle
-                else -> null
-              }
-            if (metaText != null) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-              ) {
-                if (showVersionPill) {
-                  Box(
-                    modifier =
-                      Modifier.clip(RoundedCornerShape(3.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(
-                          width = 0.5.dp,
-                          color = Color.White.copy(alpha = 0.34f),
-                          shape = RoundedCornerShape(3.dp),
-                        )
-                        .clickable(onClick = onVersionClick)
-                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                        .testTag("version_pill"),
-                    contentAlignment = Alignment.Center,
-                  ) {
-                    Text(
-                      text = "v$installedVersion",
-                      color = TopBarContent,
-                      fontSize = 10.sp,
-                      fontWeight = FontWeight.SemiBold,
-                      lineHeight = 12.sp,
-                      maxLines = 1,
-                    )
-                  }
-                }
-                if (!subtitle.isNullOrBlank()) {
-                  Text(
-                    text = subtitle,
-                    color = TopBarContent.copy(alpha = 0.72f),
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-              }
+            if (!subtitle.isNullOrBlank()) {
+              Text(
+                text = subtitle,
+                color = TopBarContent.copy(alpha = 0.72f),
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
         }

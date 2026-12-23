@@ -1,12 +1,15 @@
 package com.example
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.os.Bundle
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -14,8 +17,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -50,14 +55,33 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private var hasDisconnectedOnExit = false
+  private val openUpdateTrigger = mutableIntStateOf(0)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    UpdateNotifier.createChannel(this)
+    UpdateNotifier.schedulePeriodicUpdateCheck(this)
+    consumeOpenUpdateIntent(intent)
     enableEdgeToEdge()
     setContent {
       OneStreamApp(
+        openUpdateTrigger = openUpdateTrigger.intValue,
         onMarkExitHandled = { hasDisconnectedOnExit = true },
       )
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    consumeOpenUpdateIntent(intent)
+  }
+
+  private fun consumeOpenUpdateIntent(incoming: Intent?) {
+    if (incoming?.getBooleanExtra(UpdateNotifier.EXTRA_OPEN_UPDATE, false) == true) {
+      incoming.removeExtra(UpdateNotifier.EXTRA_OPEN_UPDATE)
+      UpdateNotifier.cancelUpdateNotification(this)
+      openUpdateTrigger.intValue += 1
     }
   }
 
@@ -84,12 +108,24 @@ private fun exitAppCleanly(context: Context) {
 
 @Composable
 fun OneStreamApp(
+  openUpdateTrigger: Int = 0,
   onMarkExitHandled: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
+
+  val notificationPermissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* handled gracefully */ }
+
+  LaunchedEffect(Unit) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      !UpdateNotifier.hasNotificationPermission(context)
+    ) {
+      notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+  }
 
   val installedVersion = remember(context) { OneStreamDefaults.getAppVersionName(context) }
   var serverInput by remember { mutableStateOf(OneStreamDefaults.getLastServer(context)) }
@@ -205,8 +241,14 @@ fun OneStreamApp(
             downloadedApkFile = null
           }
           availableUpdate = result.info
+          UpdateNotifier.showUpdateNotification(
+            context = context,
+            info = result.info,
+            installedVersion = installedVersion,
+          )
         }
         is UpdateCheckOutcome.UpToDate -> {
+          UpdateNotifier.cancelUpdateNotification(context)
           if (manualTrigger) {
             snackbarHostState.showSnackbar(
               context.getString(R.string.update_check_up_to_date, "v$installedVersion")
@@ -221,6 +263,12 @@ fun OneStreamApp(
           }
         }
       }
+    }
+  }
+
+  LaunchedEffect(openUpdateTrigger) {
+    if (openUpdateTrigger > 0) {
+      checkUpdates(manualTrigger = false)
     }
   }
 
@@ -513,6 +561,7 @@ fun OneStreamApp(
           onDismiss = {
             downloadedApkFile = null
             availableUpdate = null
+            UpdateNotifier.cancelUpdateNotification(context)
           },
           onBrandTripleTap = { showEasterEgg = true },
         )

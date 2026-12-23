@@ -26,6 +26,7 @@ object OneStreamDefaults {
   private const val KEY_SAVED_SERVERS = "saved_servers"
   private const val KEY_LAST_SERVER = "last_server"
   private const val KEY_LAST_VPN_CLIENT = "last_vpn_client"
+  private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version"
 
   fun normalizeServerUrl(rawInput: String): String {
     val trimmed = rawInput.trim().ifBlank { DEFAULT_SERVER_URL }
@@ -90,6 +91,16 @@ object OneStreamDefaults {
   fun saveLastVpnClient(context: Context, client: VpnClient) {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     prefs.edit().putString(KEY_LAST_VPN_CLIENT, client.name).apply()
+  }
+
+  fun getLastNotifiedVersion(context: Context): String {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    return prefs.getString(KEY_LAST_NOTIFIED_VERSION, "").orEmpty()
+  }
+
+  fun saveLastNotifiedVersion(context: Context, tagName: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().putString(KEY_LAST_NOTIFIED_VERSION, tagName).apply()
   }
 
   fun getAppVersionName(context: Context): String {

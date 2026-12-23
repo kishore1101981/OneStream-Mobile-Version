@@ -76,6 +76,10 @@
     <string name="update_check_up_to_date">OneStream is up to date (%1$s)</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_download_failed">Failed to download update: %1$s</string>
+    <string name="update_notif_channel_name">App Updates</string>
+    <string name="update_notif_channel_desc">Notifies when a newer version of OneStream is available to install</string>
+    <string name="update_notif_title">OneStream Update Available (%1$s)</string>
+    <string name="update_notif_body">Tap to review and install the latest version (current: v%1$s).</string>
     <string name="vpn_chip_connected">VPN Connected</string>
     <string name="vpn_chip_disconnected">VPN Disconnected</string>
     <string name="subtitle_enterprise_client">Enterprise Mobile</string>

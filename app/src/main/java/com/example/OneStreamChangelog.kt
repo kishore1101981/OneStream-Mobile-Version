@@ -44,6 +44,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.73",
+      buildCode = 73,
+      title = "Larger Centered Header & Update Notifications",
+      changes =
+        listOf(
+          "Removed the version badge from the top bar and enlarged the centered OneStream logo and app name",
+          "Added periodic background update checks using Android JobScheduler",
+          "Shows a heads-up notification at the top of the notification bar when a new GitHub release is available — tap it to jump straight to the update screen",
+          "Tracks the last notified release so you are only alerted once per new version",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.72",
       buildCode = 72,
       title = "Centered Brand Header with Version Badge",
