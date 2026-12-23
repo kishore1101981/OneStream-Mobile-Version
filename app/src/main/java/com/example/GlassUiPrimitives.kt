@@ -8,13 +8,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -186,6 +190,7 @@ internal fun OneStreamTopBar(
   installedVersion: String,
   subtitle: String? = null,
   showVersionPill: Boolean = true,
+  expandedBrandHeader: Boolean = false,
   onVersionClick: () -> Unit,
   onBackClick: (() -> Unit)? = null,
   onBrandTripleTap: () -> Unit = {},
@@ -195,86 +200,162 @@ internal fun OneStreamTopBar(
   var brandTapCount by remember { mutableIntStateOf(0) }
   var lastBrandTapMs by remember { mutableLongStateOf(0L) }
   val brandInteraction = remember { MutableInteractionSource() }
+  val handleBrandTap: () -> Unit = {
+    val now = System.currentTimeMillis()
+    if (now - lastBrandTapMs > 1_200L) {
+      brandTapCount = 1
+    } else {
+      brandTapCount += 1
+    }
+    lastBrandTapMs = now
+    if (brandTapCount >= 3) {
+      brandTapCount = 0
+      onBrandTripleTap()
+    }
+  }
+
   Column {
-    CenterAlignedTopAppBar(
-      colors =
-        TopAppBarDefaults.topAppBarColors(
-          containerColor = mono.topBar,
-          titleContentColor = TopBarContent,
-          navigationIconContentColor = TopBarContent,
-          actionIconContentColor = TopBarContent,
-        ),
-      navigationIcon = {
-        if (onBackClick != null) {
-          GlassIconButton(
-            onClick = onBackClick,
-            contentDescription = stringResource(R.string.popup_close_tab_desc),
-            modifier = Modifier.padding(start = 4.dp).testTag("workspace_back_button"),
-          ) {
-            Icon(
-              imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-              contentDescription = stringResource(R.string.popup_close_tab_desc),
-              tint = TopBarContent,
-              modifier = Modifier.size(20.dp),
-            )
-          }
-        }
-      },
-      title = {
+    if (expandedBrandHeader && onBackClick == null) {
+      Column(
+        modifier =
+          Modifier.fillMaxWidth()
+            .background(mono.topBar)
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets),
+      ) {
         Row(
-          modifier =
-            Modifier.minimumInteractiveComponentSize()
-              .clickable(
-                interactionSource = brandInteraction,
-                indication = null,
-              ) {
-                val now = System.currentTimeMillis()
-                if (now - lastBrandTapMs > 1_200L) {
-                  brandTapCount = 1
-                } else {
-                  brandTapCount += 1
-                }
-                lastBrandTapMs = now
-                if (brandTapCount >= 3) {
-                  brandTapCount = 0
-                  onBrandTripleTap()
-                }
-              }
-              .testTag("topbar_brand_trigger"),
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          horizontalArrangement = Arrangement.End,
         ) {
-          OneStreamGlassLogo(size = 40.dp, cornerRadius = 10.dp)
-          Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+          Spacer(modifier = Modifier.weight(1f))
+          extraActions()
+        }
+        BoxWithConstraints(
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(horizontal = 16.dp)
+              .padding(bottom = 18.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          val logoSize = (maxWidth * 0.22f).coerceIn(72.dp, 100.dp)
+          val logoCorner = logoSize * 0.24f
+          val titleFontSize = (maxWidth.value * 0.105f).coerceIn(32f, 48f).sp
+          val titleLineHeight = (maxWidth.value * 0.112f).coerceIn(35f, 52f).sp
+          val gap = (maxWidth * 0.036f).coerceIn(12.dp, 18.dp)
+
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clickable(
+                  interactionSource = brandInteraction,
+                  indication = null,
+                  onClick = handleBrandTap,
+                )
+                .testTag("topbar_brand_trigger"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
           ) {
-            Text(
-              text = stringResource(R.string.app_bar_title),
-              fontWeight = FontWeight.SemiBold,
-              fontSize = 22.sp,
-              letterSpacing = 0.2.sp,
-              lineHeight = 24.sp,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
+            OneStreamGlassLogo(size = logoSize, cornerRadius = logoCorner)
+            Column(
+              modifier = Modifier.weight(1f, fill = false),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+            ) {
               Text(
-                text = subtitle,
-                color = TopBarContent.copy(alpha = 0.72f),
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
+                text = stringResource(R.string.app_bar_title),
+                color = TopBarContent,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = titleFontSize,
+                letterSpacing = 0.2.sp,
+                lineHeight = titleLineHeight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
+              if (!subtitle.isNullOrBlank()) {
+                Text(
+                  text = subtitle,
+                  color = TopBarContent.copy(alpha = 0.72f),
+                  fontSize = 12.sp,
+                  lineHeight = 14.sp,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
             }
           }
         }
-      },
-      actions = {
-        extraActions()
-      },
-    )
+      }
+    } else {
+      CenterAlignedTopAppBar(
+        colors =
+          TopAppBarDefaults.topAppBarColors(
+            containerColor = mono.topBar,
+            titleContentColor = TopBarContent,
+            navigationIconContentColor = TopBarContent,
+            actionIconContentColor = TopBarContent,
+          ),
+        navigationIcon = {
+          if (onBackClick != null) {
+            GlassIconButton(
+              onClick = onBackClick,
+              contentDescription = stringResource(R.string.popup_close_tab_desc),
+              modifier = Modifier.padding(start = 4.dp).testTag("workspace_back_button"),
+            ) {
+              Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.popup_close_tab_desc),
+                tint = TopBarContent,
+                modifier = Modifier.size(20.dp),
+              )
+            }
+          }
+        },
+        title = {
+          Row(
+            modifier =
+              Modifier.minimumInteractiveComponentSize()
+                .clickable(
+                  interactionSource = brandInteraction,
+                  indication = null,
+                  onClick = handleBrandTap,
+                )
+                .testTag("topbar_brand_trigger"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            OneStreamGlassLogo(size = 40.dp, cornerRadius = 10.dp)
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+            ) {
+              Text(
+                text = stringResource(R.string.app_bar_title),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                letterSpacing = 0.2.sp,
+                lineHeight = 24.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              if (!subtitle.isNullOrBlank()) {
+                Text(
+                  text = subtitle,
+                  color = TopBarContent.copy(alpha = 0.72f),
+                  fontSize = 11.sp,
+                  lineHeight = 13.sp,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+          }
+        },
+        actions = {
+          extraActions()
+        },
+      )
+    }
     HorizontalDivider(
       thickness = 1.dp,
       color = Color.Black.copy(alpha = 0.45f),

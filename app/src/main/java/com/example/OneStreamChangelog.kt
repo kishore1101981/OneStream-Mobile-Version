@@ -44,6 +44,17 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.74",
+      buildCode = 74,
+      title = "Full-Width Brand Logo Header",
+      changes =
+        listOf(
+          "Expanded the OneStream app logo and title across the horizontal width of the main screen header",
+          "Dynamically scales the logo and wordmark for narrow phones, wide phones, and tablets while keeping the three-dot menu cleanly accessible in the top-right corner",
+          "Kept sub-screen headers compact so the workspace, VPN page, and update screen retain maximum content height",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.73",
       buildCode = 73,
       title = "Larger Centered Header & Update Notifications",

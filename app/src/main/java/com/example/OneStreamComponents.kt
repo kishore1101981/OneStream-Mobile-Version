@@ -123,7 +123,8 @@ internal fun LogonScreen(
           OneStreamTopBar(
             installedVersion = installedVersion,
             subtitle = null,
-            showVersionPill = true,
+            showVersionPill = false,
+            expandedBrandHeader = true,
             onVersionClick = onVersionClick,
             onBrandTripleTap = onBrandTripleTap,
             extraActions = {
@@ -535,7 +536,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.73",
+      installedVersion = "1.0.74",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),
       isConnected = false,
