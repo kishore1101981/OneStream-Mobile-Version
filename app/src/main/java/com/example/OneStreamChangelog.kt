@@ -54,6 +54,18 @@ internal data class ChangelogEntry(
 internal val OneStreamVersionHistory: List<ChangelogEntry> =
   listOf(
     ChangelogEntry(
+      version = "v1.0.87",
+      buildCode = 87,
+      title = "Keyboard Search Visibility & Accurate VPN Health",
+      changes =
+        listOf(
+          "Fixed duplicate keyboard inset padding on the Logon screen and enabled adjustResize so typing never hides the form behind the keyboard",
+          "Auto-collapses the large brand header while the keyboard is open and upgraded the Company search picker to an edge-to-edge resizable dialog",
+          "Upgraded VPN detection to distinguish VPN Connected, VPN Issue (suspended or incomplete tunnel), and VPN Disconnected instead of blindly trusting a raw VPN interface",
+          "Added live VPN capability/link monitoring, a 900ms DNS settle delay, VPN-bound reachability checks with retry, and clearer VPN error guidance",
+        ),
+    ),
+    ChangelogEntry(
       version = "v1.0.86",
       buildCode = 86,
       title = "Force-Kill & Swipe-Up Reset + Verified Company Presets",

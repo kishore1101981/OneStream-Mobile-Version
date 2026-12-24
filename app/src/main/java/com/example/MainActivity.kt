@@ -160,8 +160,9 @@ fun OneStreamApp(
   var savedServers by remember { mutableStateOf(OneStreamDefaults.getSavedServers(context)) }
   var isConnected by remember { mutableStateOf(false) }
   var isCheckingConnection by remember { mutableStateOf(false) }
-  var isVpnActive by remember(context) { mutableStateOf(VpnHelper.isVpnConnected(context)) }
-  val lastKnownVpnState = remember(context) { AtomicBoolean(VpnHelper.isVpnConnected(context)) }
+  var vpnState by remember(context) { mutableStateOf(VpnHelper.inspectVpnState(context)) }
+  var isVpnActive by remember(context) { mutableStateOf(vpnState == VpnState.CONNECTED) }
+  val lastKnownVpnState = remember(context) { AtomicBoolean(vpnState == VpnState.CONNECTED) }
   val isExiting = remember { AtomicBoolean(false) }
   var pendingConnectAfterVpn by remember { mutableStateOf(false) }
   var activeWorkspaceUrl by remember { mutableStateOf<String?>(null) }
@@ -272,13 +273,16 @@ fun OneStreamApp(
     isCheckingConnection = true
     statusBanner = StatusBanner(context.getString(R.string.status_connecting), StatusKind.NEUTRAL)
     scope.launch {
-      when (val reachability = checkServerReachability(normalized)) {
+      when (val reachability = checkServerReachability(normalized, context)) {
         is ReachabilityResult.Success -> {
           OneStreamDefaults.saveServer(
             context,
             serverInput.ifBlank { OneStreamDefaults.DEFAULT_SERVER_URL },
           )
           savedServers = OneStreamDefaults.getSavedServers(context)
+          val updatedState = VpnHelper.inspectVpnState(context)
+          vpnState = updatedState
+          isVpnActive = updatedState == VpnState.CONNECTED
           isConnected = true
           showVpnConnectPage = false
           warmUpWorkspaceWebView(reachability.normalizedUrl)
@@ -291,8 +295,9 @@ fun OneStreamApp(
         is ReachabilityResult.Failure -> {
           isConnected = false
           disposePreloadedWebView()
-          val vpnNow = VpnHelper.isVpnConnected(context)
-          isVpnActive = vpnNow
+          val updatedState = VpnHelper.inspectVpnState(context)
+          vpnState = updatedState
+          isVpnActive = updatedState == VpnState.CONNECTED
           statusBanner =
             StatusBanner(
               context.getString(R.string.status_connection_failed, reachability.reason),
@@ -317,30 +322,43 @@ fun OneStreamApp(
         .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
         .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         .build()
-    val callback =
-      object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-          scope.launch {
-            val wasActive = lastKnownVpnState.getAndSet(true)
-            isVpnActive = true
-            if (!wasActive) {
-              OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
-            }
+    fun refreshVpnState(triggerAutoConnect: Boolean) {
+      scope.launch {
+        val nextState = VpnHelper.inspectVpnState(context)
+        val isNowHealthy = nextState == VpnState.CONNECTED
+        val wasHealthy = lastKnownVpnState.getAndSet(isNowHealthy)
+        vpnState = nextState
+        isVpnActive = isNowHealthy
+        if (!wasHealthy && isNowHealthy) {
+          OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
+          if (triggerAutoConnect && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
+            delay(900L)
             if (pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
               performServerConnect(false)
             }
           }
+        } else if (wasHealthy && nextState == VpnState.DISCONNECTED) {
+          OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
+        }
+      }
+    }
+
+    val callback =
+      object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+          refreshVpnState(triggerAutoConnect = true)
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+          refreshVpnState(triggerAutoConnect = true)
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) {
+          refreshVpnState(triggerAutoConnect = true)
         }
 
         override fun onLost(network: Network) {
-          scope.launch {
-            val vpnNow = VpnHelper.isVpnConnected(context)
-            val wasActive = lastKnownVpnState.getAndSet(vpnNow)
-            isVpnActive = vpnNow
-            if (wasActive && !vpnNow) {
-              OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
-            }
-          }
+          refreshVpnState(triggerAutoConnect = false)
         }
       }
     runCatching { cm?.registerNetworkCallback(request, callback) }
@@ -352,16 +370,23 @@ fun OneStreamApp(
       if (event == Lifecycle.Event.ON_RESUME) {
         runCatching { context.startService(Intent(context, SessionCleanupService::class.java)) }
         appBounceTrigger += 1
-        val vpnNow = VpnHelper.isVpnConnected(context)
+        val nextState = VpnHelper.inspectVpnState(context)
+        val vpnNow = nextState == VpnState.CONNECTED
         val wasActive = lastKnownVpnState.getAndSet(vpnNow)
+        vpnState = nextState
         isVpnActive = vpnNow
         if (!wasActive && vpnNow) {
           OneStreamSoundEffects.play(context, SoundEffect.VPN_CONNECTED)
-        } else if (wasActive && !vpnNow) {
+        } else if (wasActive && nextState == VpnState.DISCONNECTED) {
           OneStreamSoundEffects.play(context, SoundEffect.VPN_DISCONNECTED)
         }
         if (vpnNow && pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
-          performServerConnect(false)
+          scope.launch {
+            delay(900L)
+            if (pendingConnectAfterVpn && !isConnected && !isCheckingConnection) {
+              performServerConnect(false)
+            }
+          }
         } else if (vpnNow && statusBanner?.kind == StatusKind.ERROR) {
           statusBanner = null
         }
@@ -461,6 +486,7 @@ fun OneStreamApp(
         isConnected = isConnected,
         isCheckingConnection = isCheckingConnection,
         isVpnActive = isVpnActive,
+        vpnState = vpnState,
         statusBanner = statusBanner,
         snackbarHostState = snackbarHostState,
         onCompanyInputChange = { updatedCompany ->

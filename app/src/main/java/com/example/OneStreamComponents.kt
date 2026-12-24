@@ -13,11 +13,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -62,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -96,6 +98,7 @@ internal fun LogonScreen(
   isConnected: Boolean,
   isCheckingConnection: Boolean,
   isVpnActive: Boolean,
+  vpnState: VpnState = if (isVpnActive) VpnState.CONNECTED else VpnState.DISCONNECTED,
   statusBanner: StatusBanner?,
   snackbarHostState: SnackbarHostState,
   onCompanyInputChange: (String) -> Unit,
@@ -117,6 +120,14 @@ internal fun LogonScreen(
   var showMoreMenu by remember { mutableStateOf(false) }
   val mono = LocalMonoTokens.current
   val controlShape = RoundedCornerShape(mono.controlCornerRadius)
+  val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+  val vpnLabel =
+    when (vpnState) {
+      VpnState.CONNECTED -> stringResource(R.string.vpn_chip_connected)
+      VpnState.ISSUE -> stringResource(R.string.vpn_chip_issue)
+      VpnState.DISCONNECTED -> stringResource(R.string.vpn_chip_disconnected)
+    }
 
   AppAmbientBackdrop {
     Scaffold(
@@ -129,7 +140,7 @@ internal fun LogonScreen(
             installedVersion = installedVersion,
             subtitle = null,
             showVersionPill = false,
-            expandedBrandHeader = true,
+            expandedBrandHeader = !imeOpen,
             onVersionClick = onVersionClick,
             onBrandTripleTap = onBrandTripleTap,
             extraActions = {
@@ -206,12 +217,15 @@ internal fun LogonScreen(
               )
             }
             Text(
-              text =
-                if (isVpnActive) stringResource(R.string.vpn_chip_connected)
-                else stringResource(R.string.vpn_chip_disconnected),
-              color = if (isVpnActive) TopBarContent else TopBarContent.copy(alpha = 0.62f),
+              text = vpnLabel,
+              color =
+                when (vpnState) {
+                  VpnState.CONNECTED -> TopBarContent
+                  VpnState.ISSUE -> TopBarContent.copy(alpha = 0.88f)
+                  VpnState.DISCONNECTED -> TopBarContent.copy(alpha = 0.62f)
+                },
               fontSize = 11.sp,
-              fontWeight = if (isVpnActive) FontWeight.SemiBold else FontWeight.Normal,
+              fontWeight = if (vpnState != VpnState.DISCONNECTED) FontWeight.SemiBold else FontWeight.Normal,
               maxLines = 1,
             )
           }
@@ -220,7 +234,10 @@ internal fun LogonScreen(
       },
     ) { innerPadding ->
       Box(
-        modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
+        modifier =
+          Modifier.fillMaxSize()
+            .padding(innerPadding)
+            .consumeWindowInsets(innerPadding),
         contentAlignment = Alignment.TopCenter,
       ) {
         Column(
@@ -228,8 +245,8 @@ internal fun LogonScreen(
             Modifier.fillMaxWidth()
               .widthIn(max = 560.dp)
               .verticalScroll(rememberScrollState())
-              .padding(horizontal = 20.dp, vertical = 22.dp),
-          verticalArrangement = Arrangement.spacedBy(18.dp),
+              .padding(horizontal = 20.dp, vertical = if (imeOpen) 12.dp else 22.dp),
+          verticalArrangement = Arrangement.spacedBy(if (imeOpen) 12.dp else 18.dp),
         ) {
           // Crisp bold heading on white/black canvas matching reference
           Text(
@@ -524,14 +541,21 @@ internal fun LogonScreen(
               tint = MaterialTheme.colorScheme.onBackground,
               modifier = Modifier.size(18.dp),
             )
-            Text(
-              text =
-                if (isVpnActive) stringResource(R.string.vpn_chip_connected)
-                else stringResource(R.string.vpn_chip_disconnected),
-              color = MaterialTheme.colorScheme.onBackground,
-              style = MaterialTheme.typography.bodySmall,
-              fontWeight = FontWeight.Medium,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                text = vpnLabel,
+                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+              )
+              if (vpnState == VpnState.ISSUE) {
+                Text(
+                  text = stringResource(R.string.vpn_status_issue_hint),
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  fontSize = 11.sp,
+                )
+              }
+            }
           }
 
           // Monochrome status feedback banner
@@ -617,7 +641,7 @@ internal fun LogonScreen(
 private fun LogonScreenPreview() {
   OneStreamTheme {
     LogonScreen(
-      installedVersion = "1.0.86",
+      installedVersion = "1.0.87",
       companyInput = "Boyd Corporation",
       serverInput = OneStreamDefaults.DEFAULT_SERVER_URL,
       savedServers = listOf(OneStreamDefaults.DEFAULT_SERVER_URL),

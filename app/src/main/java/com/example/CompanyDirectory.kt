@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,13 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,12 +39,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.LocalMonoTokens
 import java.util.Locale
 
@@ -163,29 +169,67 @@ internal fun CompanyPickerDialog(
     customSlug.isNotEmpty() &&
       OneStreamCompanyDirectory.presets.any { it.subdomain.equals(customSlug, ignoreCase = true) }
 
-  AlertDialog(
+  Dialog(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surface,
-    shape = RoundedCornerShape(12.dp),
-    title = {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-          text = stringResource(R.string.company_picker_title),
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-          text = stringResource(R.string.company_picker_subtitle),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    },
-    text = {
-      Column(
-        modifier = Modifier.fillMaxWidth().testTag("company_picker_dialog"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    properties =
+      DialogProperties(
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
+        dismissOnBackPress = true,
+        dismissOnClickOutside = true,
+      ),
+  ) {
+    Box(
+      modifier =
+        Modifier.fillMaxSize()
+          .background(Color.Black.copy(alpha = 0.56f))
+          .safeDrawingPadding()
+          .padding(horizontal = 16.dp, vertical = 14.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 6.dp,
+        modifier =
+          Modifier.fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .testTag("company_picker_dialog"),
       ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(18.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+              Text(
+                text = stringResource(R.string.company_picker_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = stringResource(R.string.company_picker_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            IconButton(
+              onClick = onDismiss,
+              modifier = Modifier.testTag("company_picker_close_icon"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = stringResource(R.string.whats_new_close_btn),
+              )
+            }
+          }
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
@@ -264,7 +308,7 @@ internal fun CompanyPickerDialog(
         }
 
         LazyColumn(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+          modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 320.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           items(filteredPresets, key = { it.subdomain }) { preset ->
@@ -332,16 +376,19 @@ internal fun CompanyPickerDialog(
           lineHeight = 15.sp,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.End,
+        ) {
+          TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("company_picker_close"),
+          ) {
+            Text(stringResource(R.string.whats_new_close_btn))
+          }
+        }
+        }
       }
-    },
-    confirmButton = {},
-    dismissButton = {
-      TextButton(
-        onClick = onDismiss,
-        modifier = Modifier.heightIn(min = 48.dp).testTag("company_picker_close"),
-      ) {
-        Text(stringResource(R.string.whats_new_close_btn))
-      }
-    },
-  )
+    }
+  }
 }

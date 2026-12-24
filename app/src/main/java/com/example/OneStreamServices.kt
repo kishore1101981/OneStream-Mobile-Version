@@ -3,12 +3,14 @@ package com.example
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -194,13 +196,80 @@ sealed class VpnDisconnectResult {
   data object Failed : VpnDisconnectResult()
 }
 
+enum class VpnState {
+  DISCONNECTED,
+  CONNECTED,
+  ISSUE,
+}
+
 object VpnHelper {
-  fun isVpnConnected(context: Context): Boolean {
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+  fun findVpnNetwork(context: Context): Network? {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+    val active = cm.activeNetwork
+    if (active != null && cm.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+      return active
+    }
     @Suppress("DEPRECATION")
-    return cm.allNetworks.any { network ->
+    return cm.allNetworks.firstOrNull { network ->
       cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
+  }
+
+  fun findActiveVpnNetwork(context: Context): Network? {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+    @Suppress("DEPRECATION")
+    val candidates =
+      buildList {
+        cm.activeNetwork?.let { add(it) }
+        addAll(cm.allNetworks)
+      }.distinct()
+    return candidates.firstOrNull { network ->
+      val caps = cm.getNetworkCapabilities(network) ?: return@firstOrNull false
+      if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@firstOrNull false
+      val notSuspended =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)
+        } else {
+          true
+        }
+      val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+      val hasAddress = cm.getLinkProperties(network)?.linkAddresses?.isNotEmpty() == true
+      notSuspended && hasInternet && hasAddress
+    }
+  }
+
+  fun inspectVpnState(context: Context): VpnState {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return VpnState.DISCONNECTED
+    @Suppress("DEPRECATION")
+    val vpnNetworks =
+      buildList {
+        cm.activeNetwork?.let { add(it) }
+        addAll(cm.allNetworks)
+      }.distinct().filter { network ->
+        cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+      }
+
+    if (vpnNetworks.isEmpty()) return VpnState.DISCONNECTED
+
+    val hasHealthyTunnel =
+      vpnNetworks.any { network ->
+        val caps = cm.getNetworkCapabilities(network) ?: return@any false
+        val notSuspended =
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)
+          } else {
+            true
+          }
+        val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val hasAddress = cm.getLinkProperties(network)?.linkAddresses?.isNotEmpty() == true
+        notSuspended && hasInternet && hasAddress
+      }
+
+    return if (hasHealthyTunnel) VpnState.CONNECTED else VpnState.ISSUE
+  }
+
+  fun isVpnConnected(context: Context): Boolean {
+    return inspectVpnState(context) == VpnState.CONNECTED
   }
 
   fun resolveLaunchIntent(context: Context, client: VpnClient): Intent? {
@@ -338,43 +407,98 @@ sealed class ReachabilityResult {
   data class Failure(val reason: String) : ReachabilityResult()
 }
 
-suspend fun checkServerReachability(targetUrl: String): ReachabilityResult =
+suspend fun checkServerReachability(
+  targetUrl: String,
+  context: Context? = null,
+): ReachabilityResult =
   withContext(Dispatchers.IO) {
-    var connection: HttpURLConnection? = null
-    try {
-      val url = URL(targetUrl)
-      connection =
-        (url.openConnection() as HttpURLConnection).apply {
-          requestMethod = "GET"
-          connectTimeout = 10_000
-          readTimeout = 10_000
-          instanceFollowRedirects = true
-          setRequestProperty(
-            "User-Agent",
-            "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0",
-          )
-          setRequestProperty(
-            "Accept",
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    val host = runCatching { URL(targetUrl).host }.getOrNull().orEmpty().ifBlank { targetUrl }
+    val maxAttempts = 2
+    var lastError: Exception? = null
+
+    for (attempt in 1..maxAttempts) {
+      val vpnState = context?.let { VpnHelper.inspectVpnState(it) } ?: VpnState.DISCONNECTED
+      val vpnNetwork = if (attempt == 1 && context != null) VpnHelper.findActiveVpnNetwork(context) else null
+      var connection: HttpURLConnection? = null
+      try {
+        val url = URL(targetUrl)
+        val rawConn =
+          if (vpnNetwork != null) {
+            runCatching { vpnNetwork.openConnection(url) }.getOrNull() ?: url.openConnection()
+          } else {
+            url.openConnection()
+          }
+        connection =
+          (rawConn as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            instanceFollowRedirects = true
+            setRequestProperty(
+              "User-Agent",
+              "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0",
+            )
+            setRequestProperty(
+              "Accept",
+              "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            )
+          }
+        val code = connection.responseCode
+        if (code in 200..499) {
+          runCatching { java.net.InetAddress.getByName("login.microsoftonline.com") }
+          return@withContext ReachabilityResult.Success(targetUrl, code)
+        } else {
+          return@withContext ReachabilityResult.Failure(
+            "Server error (HTTP $code) — check your VPN session or try again"
           )
         }
-      val code = connection.responseCode
-      if (code in 200..499) {
-        runCatching { java.net.InetAddress.getByName("login.microsoftonline.com") }
-        ReachabilityResult.Success(targetUrl, code)
-      } else {
-        ReachabilityResult.Failure("HTTP $code")
+      } catch (e: java.net.UnknownHostException) {
+        lastError = e
+        if (attempt < maxAttempts) {
+          delay(900L)
+          continue
+        }
+        val msg =
+          when (vpnState) {
+            VpnState.CONNECTED ->
+              "VPN is active, but \"$host\" could not be resolved. Verify your VPN is signed in to the right gateway or check Server Address"
+            VpnState.ISSUE ->
+              "VPN tunnel has an issue (suspended or no routes). Reconnect your VPN app and try again"
+            VpnState.DISCONNECTED ->
+              "Host \"$host\" not found — connect your company VPN first or check your organization's exact OneStream Server Address"
+          }
+        return@withContext ReachabilityResult.Failure(msg)
+      } catch (e: javax.net.ssl.SSLException) {
+        return@withContext ReachabilityResult.Failure(
+          "Secure connection (SSL) failed for \"$host\". Verify your VPN session or Server Address"
+        )
+      } catch (e: Exception) {
+        lastError = e
+        if (attempt < maxAttempts && (e is java.net.SocketTimeoutException || e is java.net.ConnectException)) {
+          delay(900L)
+          continue
+        }
+        val msg =
+          when {
+            e is java.net.SocketTimeoutException || e is java.net.ConnectException -> {
+              when (vpnState) {
+                VpnState.CONNECTED ->
+                  "VPN is connected, but \"$host\" did not respond. Reconnect your VPN app or check Server Address"
+                VpnState.ISSUE ->
+                  "VPN tunnel issue detected. Please disconnect and reconnect your VPN app"
+                VpnState.DISCONNECTED ->
+                  "Timed out reaching \"$host\". Connect your company VPN and try again"
+              }
+            }
+            else -> e.localizedMessage ?: "Network error"
+          }
+        return@withContext ReachabilityResult.Failure(msg)
+      } finally {
+        connection?.disconnect()
       }
-    } catch (e: java.net.UnknownHostException) {
-      val host = runCatching { URL(targetUrl).host }.getOrNull().orEmpty().ifBlank { targetUrl }
-      ReachabilityResult.Failure(
-        "Host \"$host\" not found — connect your company VPN first or check your organization's exact OneStream Server Address"
-      )
-    } catch (e: Exception) {
-      ReachabilityResult.Failure(e.localizedMessage ?: "Network error")
-    } finally {
-      connection?.disconnect()
     }
+
+    ReachabilityResult.Failure(lastError?.localizedMessage ?: "Network error")
   }
 
 data class ReleaseUpdateInfo(

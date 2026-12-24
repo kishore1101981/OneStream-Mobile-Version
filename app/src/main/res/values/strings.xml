@@ -96,7 +96,9 @@
     <string name="update_notif_title">OneStream Update Available (%1$s)</string>
     <string name="update_notif_body">Tap to review and install the latest version (current: v%1$s).</string>
     <string name="vpn_chip_connected">VPN Connected</string>
+    <string name="vpn_chip_issue">VPN Issue</string>
     <string name="vpn_chip_disconnected">VPN Disconnected</string>
+    <string name="vpn_status_issue_hint">VPN tunnel detected but inactive or suspended — reconnect your VPN app</string>
     <string name="subtitle_enterprise_client">Enterprise Mobile</string>
     <string name="prompt_ok">OK</string>
     <string name="prompt_select_option">Select Option</string>
